@@ -1,14 +1,14 @@
 const User = require('../models/User');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { hashPassword, comparePassword } = require('../utils/password');
 
 // @desc    Student Coordinator Self-Registration
 // @route   POST /api/auth/student-register, POST /api/auth/register
 // @access  Public
 const studentRegister = async (req, res) => {
-  console.log("👉 Registration payload received:", req.body);
   try {
     const { name, email, password, mobile, department, year } = req.body;
+    console.log("👉 Registration payload received:", { name, email, department, year });
 
     // 1. Validate required fields
     if (!name || !email || !password || !mobile || !department || !year) {
@@ -37,9 +37,8 @@ const studentRegister = async (req, res) => {
       });
     }
 
-    // 4. Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    // 4. Hash password with 12 salt rounds
+    const hashedPassword = await hashPassword(String(password));
 
     // 5. Create user awaiting approval
     const newStudent = new User({
@@ -83,23 +82,23 @@ const login = async (req, res) => {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const cleanPassword = String(password).trim();
+    const rawPassword = String(password);
 
-    // Find user by email (case-insensitive & trimmed)
-    const user = await User.findOne({ email: cleanEmail });
+    // Find user by email and explicitly include password hash for verification
+    const user = await User.findOne({ email: cleanEmail }).select('+password');
 
     if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
     if (!user.isActive) {
       return res.status(403).json({ success: false, message: 'Account has been deactivated. Contact Admin.' });
     }
 
-    // Check password
-    const isMatch = await bcrypt.compare(cleanPassword, user.password);
+    // Check password (handles SSO/Google accounts with null/unset local password safely)
+    const isMatch = await comparePassword(rawPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
     // Block unapproved student accounts per spec

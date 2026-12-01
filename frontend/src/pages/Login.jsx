@@ -103,7 +103,6 @@ const Login = () => {
             shape="rectangular"
             theme="outline"
             size="large"
-            width="100%"
             text="continue_with"
           />
         </div>
@@ -128,6 +127,7 @@ const Login = () => {
               <input
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@crm.com"
@@ -145,6 +145,7 @@ const Login = () => {
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

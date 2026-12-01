@@ -2,7 +2,7 @@ const Alumni = require('../models/Alumni');
 const User = require('../models/User');
 const StudentWallet = require('../models/StudentWallet');
 const PayoutRequest = require('../models/PayoutRequest');
-const bcrypt = require('bcryptjs');
+const { hashPassword } = require('../utils/password');
 const { parseExcelBuffer, parseMasterSheetAlumni } = require('../utils/excelParser');
 
 // Helper to recursively flatten an object for MongoDB $set without overwriting existing data with empty/null/undefined values
@@ -368,8 +368,7 @@ const createUser = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User with this email already exists' });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await hashPassword(String(password));
 
     const user = await User.create({
       name,
@@ -487,8 +486,7 @@ const createStudentCoordinator = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await hashPassword(String(password));
 
     const userId = req.user?._id || req.user?.id;
 

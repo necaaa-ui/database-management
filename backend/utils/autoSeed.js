@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const Alumni = require('../models/Alumni');
-const bcrypt = require('bcryptjs');
+const { hashPassword } = require('./password');
 
 const autoSeed = async () => {
   try {
@@ -12,8 +12,7 @@ const autoSeed = async () => {
 
     console.log('Database empty. Running automatic seed of 5 role demo accounts & alumni dataset...');
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash('Password123!', salt);
+    const passwordHash = await hashPassword('Password123!');
 
     const users = await User.create([
       {

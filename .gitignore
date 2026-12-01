@@ -1,0 +1,12 @@
+# Environment secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build files
+frontend/dist/backend/.env

@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
 const connectDB = require('./config/db');
 const User = require('./models/User');
 const Alumni = require('./models/Alumni');
+const { hashPassword } = require('./utils/password');
 
 const seedData = async () => {
   try {
@@ -14,8 +14,7 @@ const seedData = async () => {
 
     console.log('Seeding initial demo users across all 5 roles...');
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash('Password123!', salt);
+    const passwordHash = await hashPassword('Password123!');
 
     const users = await User.create([
       {
