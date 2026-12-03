@@ -2,9 +2,9 @@ const mongoose = require('mongoose');
 
 const alumniSchema = new mongoose.Schema({
   // 1. Personal Information
-  name: { type: String, required: true, index: true },
+  name: { type: String, required: true, trim: true, index: true },
   gender: { type: String, enum: ['Male', 'Female', 'Other', ''], default: '' },
-  mobile: { type: String, required: true, index: true }, // mobile_phone_no
+  mobile: { type: String, default: '', trim: true, index: true }, // mobile_phone_no
   dob: Date, // date_of_birth
   email: { type: String, lowercase: true, trim: true, index: true }, // email_id
   label: String, // Label / Tag
@@ -24,10 +24,10 @@ const alumniSchema = new mongoose.Schema({
   },
 
   // 3. Academic Background
-  batch: { type: String, required: true, index: true }, // end_year / batch
-  graduationYear: { type: String },
-  department: { type: String, default: 'CSE' },
-  degree: { type: String, default: 'B.Tech' },
+  batch: { type: String, default: '', trim: true, index: true }, // end_year / batch
+  graduationYear: { type: String, default: '' },
+  department: { type: String, default: '', trim: true },
+  degree: { type: String, default: '' },
   educationalCourse: String, // educational_course
   educationalInstitute: String, // educational_institute
   startYear: String, // start_year

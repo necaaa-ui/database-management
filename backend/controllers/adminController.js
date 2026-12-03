@@ -4,6 +4,7 @@ const StudentWallet = require('../models/StudentWallet');
 const PayoutRequest = require('../models/PayoutRequest');
 const { hashPassword } = require('../utils/password');
 const { parseExcelBuffer, parseMasterSheetAlumni } = require('../utils/excelParser');
+const { cleanupGarbageRecords } = require('../scripts/cleanupGarbageAlumni');
 
 // Helper to recursively flatten an object for MongoDB $set without overwriting existing data with empty/null/undefined values
 const buildNonDestructivePatch = (data) => {
@@ -58,8 +59,26 @@ const uploadMasterSheet = async (req, res) => {
       sheetNamesScanned,
       totalRowsScanned,
       parsedAlumni,
-      validationErrors
+      invalidRows,
+      validationErrors,
+      detectedHeaders,
+      headerValidationError
     } = parseMasterSheetAlumni(req.file.buffer);
+
+    if (headerValidationError) {
+      return res.status(400).json({
+        success: false,
+        message: headerValidationError.message,
+        detectedHeaders,
+        details: {
+          detectedHeaders,
+          missingMappings: headerValidationError.missingMappings,
+          sheetsScanned: sheetNamesScanned,
+          totalRowsScanned,
+          validationErrors
+        }
+      });
+    }
 
     const processingErrors = [...validationErrors];
     const duplicateRecords = [];
@@ -68,6 +87,8 @@ const uploadMasterSheet = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'No valid Alumni records were found in the uploaded file.',
+        detectedHeaders,
+        invalidRows,
         stats: {
           totalRows: totalRowsScanned || 0,
           insertedCount: 0,
@@ -77,6 +98,7 @@ const uploadMasterSheet = async (req, res) => {
         },
         duplicateRecords: [],
         details: {
+          detectedHeaders,
           sheetsScanned: sheetNamesScanned,
           totalRowsScanned,
           validationErrors
@@ -85,7 +107,7 @@ const uploadMasterSheet = async (req, res) => {
     }
 
     // 1. IN-FILE DEDUPLICATION (File Pre-processing Phase)
-    // Priority: email_id first, fallback to normalized mobile_phone_no
+    // Priority: email first, fallback to normalized mobile
     const activeRecords = [];
     const emailToActiveMap = new Map();
     const mobileToActiveMap = new Map();
@@ -93,7 +115,7 @@ const uploadMasterSheet = async (req, res) => {
 
     for (const record of parsedAlumni) {
       const email = record.email ? String(record.email).trim().toLowerCase() : '';
-      const mobile = (record.mobile && record.mobile !== '0000000000' && record.mobile.length === 10) ? String(record.mobile) : '';
+      const mobile = (record.mobile && record.mobile.length >= 7) ? String(record.mobile) : '';
 
       let duplicatePrev = null;
       let dupKeyType = '';
@@ -132,7 +154,7 @@ const uploadMasterSheet = async (req, res) => {
 
     // 2. DATABASE COMPARISON & BATCH PROCESSING
     const uniqueEmails = Array.from(new Set(activeRecords.map(r => r.email).filter(Boolean)));
-    const uniqueMobiles = Array.from(new Set(activeRecords.map(r => r.mobile).filter(m => m && m !== '0000000000' && m.length === 10)));
+    const uniqueMobiles = Array.from(new Set(activeRecords.map(r => r.mobile).filter(m => m && m.length >= 7)));
 
     let existingDbRecords = [];
     if (uniqueEmails.length > 0 || uniqueMobiles.length > 0) {
@@ -148,7 +170,7 @@ const uploadMasterSheet = async (req, res) => {
 
     existingDbRecords.forEach(dbRec => {
       if (dbRec.email) dbEmailMap.set(String(dbRec.email).trim().toLowerCase(), dbRec);
-      if (dbRec.mobile && dbRec.mobile !== '0000000000') dbMobileMap.set(String(dbRec.mobile), dbRec);
+      if (dbRec.mobile && !/^0+$/.test(String(dbRec.mobile))) dbMobileMap.set(String(dbRec.mobile), dbRec);
     });
 
     let insertedCount = 0;
@@ -159,7 +181,7 @@ const uploadMasterSheet = async (req, res) => {
     for (const record of activeRecords) {
       const { rowIndex, ...data } = record;
       const email = data.email ? String(data.email).trim().toLowerCase() : '';
-      const mobile = (data.mobile && data.mobile !== '0000000000' && data.mobile.length === 10) ? String(data.mobile) : '';
+      const mobile = (data.mobile && data.mobile.length >= 7) ? String(data.mobile) : '';
 
       let existingDb = null;
       if (email && dbEmailMap.has(email)) {
@@ -216,6 +238,8 @@ const uploadMasterSheet = async (req, res) => {
         failedCount
       },
       duplicateRecords,
+      invalidRows: processingErrors,
+      detectedHeaders,
       summary: {
         totalSheetsScanned: sheetNamesScanned.length,
         sheetsScanned: sheetNamesScanned,
@@ -683,9 +707,31 @@ const deleteUser = async (req, res) => {
   }
 };
 
+// @desc    Delete Legacy Placeholder Alumni Records ("Dataset Info" / "0000000000")
+// @route   DELETE /api/admin/alumni/cleanup-placeholders
+// @access  Private (Admin)
+const cleanupPlaceholderAlumni = async (req, res) => {
+  try {
+    const { deletedCount } = await cleanupGarbageRecords();
+    return res.json({
+      success: true,
+      message: `Removed ${deletedCount} placeholder alumni record(s).`,
+      deletedCount
+    });
+  } catch (error) {
+    console.error('Error cleaning up placeholder alumni records:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to clean up placeholder alumni records',
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   uploadMasterSheet,
   uploadExcel: uploadMasterSheet,
+  cleanupPlaceholderAlumni,
   getPendingApprovals,
   adminApprove,
   approveAlumni: adminApprove,

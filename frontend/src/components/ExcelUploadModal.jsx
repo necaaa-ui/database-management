@@ -75,9 +75,16 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
       if (onRefresh) onRefresh();
     } catch (error) {
       setLoading(false);
-      const errText = error.response?.data?.message || 'Error executing Master Sheet ingestion';
-      const details = error.response?.data?.details || null;
-      setUploadResult({ success: false, message: errText, details });
+      const errData = error.response?.data || {};
+      const errText = errData.message || 'Error executing Master Sheet ingestion';
+      const details = errData.details || null;
+      setUploadResult({
+        success: false,
+        message: errText,
+        details,
+        detectedHeaders: errData.detectedHeaders || details?.detectedHeaders || [],
+        invalidRows: errData.invalidRows || details?.validationErrors || []
+      });
     }
   };
 
@@ -256,14 +263,33 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                 </div>
               )}
 
+              {/* Detected Excel Headers on 400 Mapping Failure */}
+              {!uploadResult.success && uploadResult.detectedHeaders?.length > 0 && (
+                <div className="bg-white dark:bg-[#1E293B] p-3 rounded-xl border border-rose-200 dark:border-rose-800 space-y-1.5">
+                  <div className="text-[11px] font-bold text-rose-700 dark:text-rose-400">
+                    Detected Excel Headers ({uploadResult.detectedHeaders.length}):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {uploadResult.detectedHeaders.map((hdr, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-[11px] font-mono text-rose-800 dark:text-rose-300"
+                      >
+                        {hdr}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Failed Errors Log */}
-              {uploadResult.summary?.errors?.length > 0 && (
+              {(uploadResult.summary?.errors?.length > 0 || uploadResult.invalidRows?.length > 0) && (
                 <div className="space-y-1 bg-white dark:bg-[#1E293B] p-3 rounded-xl border border-rose-200 dark:border-rose-800 max-h-32 overflow-y-auto">
                   <div className="text-[11px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                    <span>Row Validation Failure Log ({uploadResult.summary.errors.length}):</span>
+                    <span>Row Validation Failure Log ({(uploadResult.summary?.errors || uploadResult.invalidRows).length}):</span>
                   </div>
-                  {uploadResult.summary.errors.map((err, i) => (
+                  {(uploadResult.summary?.errors || uploadResult.invalidRows).map((err, i) => (
                     <div key={i} className="text-[11px] text-rose-800 dark:text-rose-300 font-mono">
                       Row {err.row}: {err.reason}
                     </div>

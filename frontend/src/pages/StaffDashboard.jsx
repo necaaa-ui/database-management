@@ -339,9 +339,18 @@ const StaffDashboard = () => {
                         </td>
                         <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                           {record.name}
-                          <div className="text-slate-500 dark:text-slate-400 text-[11px] font-normal">{record.mobile}</div>
+                          <div className="text-slate-500 dark:text-slate-400 text-[11px] font-normal">
+                            {record.mobile || record.email || '—'}
+                          </div>
                         </td>
-                        <td className="py-3.5 px-4 text-indigo-700 dark:text-indigo-400 font-mono font-semibold">{record.batch}</td>
+                        <td className="py-3.5 px-4 text-indigo-700 dark:text-indigo-400 font-mono font-semibold">
+                          <span>{record.batch || '—'}</span>
+                          {record.department && (
+                            <span className="ml-1.5 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {record.department}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-medium">
                           {record.assignedTo ? record.assignedTo.name : <span className="text-amber-700 dark:text-amber-400 italic font-semibold">Unassigned</span>}
                         </td>

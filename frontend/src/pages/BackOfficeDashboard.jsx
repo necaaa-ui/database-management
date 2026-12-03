@@ -243,9 +243,14 @@ const BackOfficeDashboard = () => {
                     <tr key={record._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="py-3 px-3.5">
                         <div className="font-bold text-slate-900 dark:text-white truncate" title={record.name}>{record.name}</div>
-                        <div className="text-slate-500 dark:text-slate-400 font-mono text-[11px] font-normal">{record.mobile}</div>
+                        <div className="text-slate-500 dark:text-slate-400 font-mono text-[11px] font-normal">{record.mobile || record.email || '—'}</div>
                       </td>
-                      <td className="py-3 px-3.5 text-indigo-700 dark:text-indigo-400 font-mono font-semibold whitespace-nowrap">{record.batch}</td>
+                      <td className="py-3 px-3.5 text-indigo-700 dark:text-indigo-400 font-mono font-semibold whitespace-nowrap">
+                        <div>{record.batch || '—'}</div>
+                        {record.department && (
+                          <div className="text-[10px] font-sans font-medium text-slate-500 dark:text-slate-400">{record.department}</div>
+                        )}
+                      </td>
                       <td className="py-3 px-3.5 text-slate-800 dark:text-slate-200 font-medium truncate">
                         {record.assignedTo ? record.assignedTo.name : <span className="text-slate-400 italic">Unassigned</span>}
                       </td>

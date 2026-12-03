@@ -5,6 +5,7 @@ const upload = require('../middleware/uploadMiddleware');
 const { 
   uploadMasterSheet,
   uploadExcel,
+  cleanupPlaceholderAlumni,
   getPendingApprovals,
   adminApprove,
   bulkApprove, 
@@ -22,6 +23,7 @@ const {
 router.post('/upload-master-sheet', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
 router.post('/upload-excel', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
 router.post('/alumni/upload', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
+router.delete('/alumni/cleanup-placeholders', protect, authorize('ADMIN'), cleanupPlaceholderAlumni);
 
 // Admin Alumni Approval Endpoints
 router.get('/pending-approvals', protect, authorize('ADMIN'), getPendingApprovals);
