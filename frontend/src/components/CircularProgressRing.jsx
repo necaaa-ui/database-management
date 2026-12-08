@@ -52,12 +52,12 @@ const CircularProgressRing = ({
       gradientTo: '#f43f5e',
     },
     purple: {
-      stroke: 'stroke-purple-600',
+      stroke: 'stroke-[#7C3AED]',
       glow: 'shadow-purple-600/20',
-      text: 'text-purple-700 dark:text-purple-300',
-      bg: 'bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800',
-      gradientFrom: '#7e22ce',
-      gradientTo: '#9333ea',
+      text: 'text-[#7C3AED] dark:text-purple-300',
+      bg: 'bg-[#F5F3FF] dark:bg-purple-950/40 border-purple-200 dark:border-purple-800',
+      gradientFrom: '#7C3AED',
+      gradientTo: '#8B5CF6',
     },
   };
 
@@ -65,7 +65,7 @@ const CircularProgressRing = ({
   const gradientId = `circle-gradient-${colorScheme}-${title.replace(/\s+/g, '-').toLowerCase()}`;
 
   return (
-    <div className="bg-white dark:bg-[#151D2F] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-center text-center relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-300">
+    <div className="bg-white dark:bg-[#151D2F] p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col items-center text-center relative overflow-hidden group hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-300">
       
       {/* Top Header Label */}
       <div className="flex items-center gap-2 mb-4">
@@ -113,7 +113,7 @@ const CircularProgressRing = ({
 
         {/* Center Overlay */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+          <span className="text-2xl font-black font-display text-slate-900 dark:text-white tracking-tight tabular-nums">
             {validPercentage}%
           </span>
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
@@ -124,7 +124,7 @@ const CircularProgressRing = ({
 
       {/* Numerical Count */}
       <div className="mt-3 space-y-0.5">
-        <div className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        <div className="text-2xl font-extrabold font-display text-slate-900 dark:text-white tracking-tight tabular-nums">
           {typeof count === 'number' ? count.toLocaleString() : count}
         </div>
         {subtitle && (

@@ -304,7 +304,7 @@ const MonthlyOutreachMatrix = () => {
                                 type="checkbox"
                                 checked={Boolean(trackingMap[connectedKey])}
                                 onChange={() => handleCheckboxToggle(alumni._id, w, 'connected')}
-                                className="w-4 h-4 text-indigo-600 border-slate-300 dark:border-slate-600 rounded focus:ring-indigo-500 cursor-pointer accent-[#003366]"
+                                className="w-4 h-4 text-[#7C3AED] border-slate-300 dark:border-slate-600 rounded focus:ring-[#7C3AED] cursor-pointer accent-[#7C3AED]"
                                 title={`Week ${w}: Call Connected`}
                               />
                             </td>
@@ -315,7 +315,7 @@ const MonthlyOutreachMatrix = () => {
                                 type="checkbox"
                                 checked={Boolean(trackingMap[formKey])}
                                 onChange={() => handleCheckboxToggle(alumni._id, w, 'form_shared')}
-                                className="w-4 h-4 text-indigo-600 border-slate-300 dark:border-slate-600 rounded focus:ring-indigo-500 cursor-pointer accent-[#003366]"
+                                className="w-4 h-4 text-[#7C3AED] border-slate-300 dark:border-slate-600 rounded focus:ring-[#7C3AED] cursor-pointer accent-[#7C3AED]"
                                 title={`Week ${w}: Google Form Shared`}
                               />
                             </td>
@@ -326,7 +326,7 @@ const MonthlyOutreachMatrix = () => {
                                 type="checkbox"
                                 checked={Boolean(trackingMap[detailsKey])}
                                 onChange={() => handleCheckboxToggle(alumni._id, w, 'details_collected')}
-                                className="w-4 h-4 text-indigo-600 border-slate-300 dark:border-slate-600 rounded focus:ring-indigo-500 cursor-pointer accent-[#003366]"
+                                className="w-4 h-4 text-[#7C3AED] border-slate-300 dark:border-slate-600 rounded focus:ring-[#7C3AED] cursor-pointer accent-[#7C3AED]"
                                 title={`Week ${w}: Details Collected`}
                               />
                             </td>

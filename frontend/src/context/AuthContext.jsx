@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext();
@@ -10,6 +10,7 @@ export const getRoleDashboard = (role) => {
     case 'STAFF_COORDINATOR':
       return '/staff';
     case 'CHAMBER_BACK_OFFICER':
+    case 'BACK_OFFICER':
       return '/back-office';
     case 'HEAD_OFFICER':
       return '/head-officer';
@@ -37,19 +38,20 @@ export const AuthProvider = ({ children }) => {
   });
   const [loading, setLoading] = useState(false);
 
+  const persistSession = (jwtToken, userData) => {
+    localStorage.setItem('token', jwtToken);
+    localStorage.setItem('user', JSON.stringify(userData));
+    setToken(jwtToken);
+    setUser(userData);
+  };
+
   const loginUser = async (email, password) => {
     setLoading(true);
     try {
       const response = await api.post('/auth/login', { email, password });
       const { token: jwtToken, user: userData } = response.data;
-
-      localStorage.setItem('token', jwtToken);
-      localStorage.setItem('user', JSON.stringify(userData));
-
-      setToken(jwtToken);
-      setUser(userData);
+      persistSession(jwtToken, userData);
       setLoading(false);
-
       return { success: true, user: userData, targetPath: getRoleDashboard(userData.role) };
     } catch (error) {
       setLoading(false);
@@ -63,18 +65,32 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.post('/auth/google', { token: googleToken });
       const { token: jwtToken, user: userData } = response.data;
-
-      localStorage.setItem('token', jwtToken);
-      localStorage.setItem('user', JSON.stringify(userData));
-
-      setToken(jwtToken);
-      setUser(userData);
+      persistSession(jwtToken, userData);
       setLoading(false);
-
       return { success: true, user: userData, targetPath: getRoleDashboard(userData.role) };
     } catch (error) {
       setLoading(false);
       const message = error.response?.data?.message || 'Google authentication failed.';
+      return { success: false, message };
+    }
+  };
+
+  const loginWithSSOToken = async (ssoJwtToken) => {
+    setLoading(true);
+    try {
+      const response = await api.get('/auth/me', {
+        headers: { Authorization: `Bearer ${ssoJwtToken}` }
+      });
+      const userData = response.data?.user;
+      if (!userData) {
+        throw new Error('Unable to load user profile from SSO token.');
+      }
+      persistSession(ssoJwtToken, userData);
+      setLoading(false);
+      return { success: true, user: userData, targetPath: getRoleDashboard(userData.role) };
+    } catch (error) {
+      setLoading(false);
+      const message = error.response?.data?.message || error.message || 'Vaave SSO authentication failed.';
       return { success: false, message };
     }
   };
@@ -94,6 +110,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login: loginUser,
         loginWithGoogle,
+        loginWithSSOToken,
         logout: logoutUser,
         isAuthenticated: !!token && !!user
       }}

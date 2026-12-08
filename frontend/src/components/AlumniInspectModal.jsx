@@ -60,14 +60,14 @@ export default function AlumniInspectModal({ alumniId, userRole, isOpen, onClose
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-4xl bg-white dark:bg-[#151D2F] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm p-4">
+      <div className="w-full max-w-4xl bg-white dark:bg-[#151D2F] border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-[#1E293B]">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{data?.name || 'Loading...'}</h2>
+              <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white">{data?.name || 'Loading...'}</h2>
               {data?.batch && (
                 <span className="text-xs px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950 text-sky-800 dark:text-sky-400 border border-sky-200 dark:border-sky-800 font-semibold">{data.batch}</span>
               )}
@@ -222,7 +222,7 @@ export default function AlumniInspectModal({ alumniId, userRole, isOpen, onClose
               <button
                 onClick={() => handleVerifyOrApprove('ADMIN_APPROVE')}
                 disabled={submitting}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm transition"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Accept & Approve</span>

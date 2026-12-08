@@ -165,21 +165,21 @@ const AlumniDiffReviewModal = ({ alumniId, isOpen, onClose, onActionComplete }) 
   const unchangedCount = diffData?.summary?.unchangedCount || 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-[#151D2F] w-full max-w-5xl rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="bg-white dark:bg-[#151D2F] w-full max-w-5xl rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Top Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-[#1E293B]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-purple-100 dark:bg-purple-950/80 text-[#7C3AED] dark:text-purple-400">
-              <ShieldCheck className="w-6 h-6" />
+            <div className="p-2.5 rounded-xl bg-[#EDE9FE] dark:bg-purple-950/80 text-[#7C3AED] dark:text-purple-400 border border-purple-200/70 dark:border-purple-800/60">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base font-bold font-display text-slate-900 dark:text-white">
                   Alumni Data Comparison & Diff Review
                 </h3>
-                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 dark:bg-purple-950/70 text-[#7C3AED] dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F5F3FF] dark:bg-purple-950/70 text-[#7C3AED] dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                   Back Officer Audit
                 </span>
               </div>

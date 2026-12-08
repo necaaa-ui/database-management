@@ -21,6 +21,7 @@
     "mongoose": "^8.3.1",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.13",
+    "vaave-sso-sdk": "^1.0.3",
     "xlsx": "^0.18.5"
   }
 }

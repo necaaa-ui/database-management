@@ -26,6 +26,7 @@ const staffRoutes = require('./routes/staffRoutes');
 const officerRoutes = require('./routes/officerRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const ssoRoutes = require('./sso/routes/dashboard');
 
 // Mount Routes
 app.use('/api/auth', authRoutes);
@@ -39,6 +40,8 @@ app.use('/api/back-officer', officerRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', adminRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/dashboard', ssoRoutes);
+app.use('/alumnimain/api/dashboard', ssoRoutes);
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
@@ -78,6 +81,11 @@ const autoSeed = require('./utils/autoSeed');
 
 // Connect DB, AutoSeed if empty, and Start Server
 connectDB().then(async () => {
+  console.log("===== DATABASE DIAGNOSTIC =====");
+  console.log("Database:", require('mongoose').connection.name);
+  console.log("Host:", require('mongoose').connection.host);
+  console.log("Ready State:", require('mongoose').connection.readyState);
+  console.log("================================");
   await autoSeed();
   app.listen(PORT, () => {
     console.log(`===========================================================`);

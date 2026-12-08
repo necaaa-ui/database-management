@@ -1,8 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from '../components/Navbar';
-import { StageBadge, ContactBadge, EscalationBadge } from '../components/StatusBadge';
+import { StageBadge, ContactBadge } from '../components/StatusBadge';
+import {
+  PageShell,
+  PageBanner,
+  PanelCard,
+  FilterBar,
+  TableWrapper,
+  TabBar,
+  AlertBanner,
+  SELECT_CLASS,
+  TABLE_HEAD_CLASS,
+  TABLE_ROW_CLASS
+} from '../components/ui/Primitives';
 import api from '../services/api';
-import { Users, UserPlus, AlertTriangle, RefreshCw, CheckCircle2, ShieldAlert, ChevronRight, Mail, Clock } from 'lucide-react';
+import {
+  Users, UserPlus, AlertTriangle, RefreshCw, CheckCircle2,
+  ShieldAlert, Mail, Clock
+} from 'lucide-react';
 
 const StaffDashboard = () => {
   const [alumniList, setAlumniList] = useState([]);
@@ -16,7 +30,7 @@ const StaffDashboard = () => {
   const [sendingReminderId, setSendingReminderId] = useState(null);
   const [remindedStudentIds, setRemindedStudentIds] = useState([]);
   const [message, setMessage] = useState(null);
-  const [activeTab, setActiveTab] = useState('allocation'); // 'allocation' | 'escalations' | 'activity'
+  const [activeTab, setActiveTab] = useState('allocation');
 
   const fetchData = async () => {
     setLoading(true);
@@ -46,6 +60,10 @@ const StaffDashboard = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const unassignedOrAllAlumni = alumniList;
+  const level2EscalationQueue = alumniList.filter(a => a.escalationLevel === 'LEVEL_2_STAFF');
+  const inactiveCount = coordinatorActivity.filter(s => s.isInactive).length;
 
   const handleToggleSelectAll = () => {
     if (selectedAlumniIds.length === unassignedOrAllAlumni.length) {
@@ -77,9 +95,9 @@ const StaffDashboard = () => {
       });
 
       const allocatedStudent = students.find(s => s._id === targetStudentId);
-      setMessage({ 
-        type: 'success', 
-        text: `${response.data.message}. You can now dispatch the initiative email to ${allocatedStudent ? allocatedStudent.name : 'the coordinator'}.` 
+      setMessage({
+        type: 'success',
+        text: `${response.data.message}. You can now dispatch the initiative email to ${allocatedStudent ? allocatedStudent.name : 'the coordinator'}.`
       });
       setSelectedAlumniIds([]);
       setTargetStudentId('');
@@ -113,14 +131,13 @@ const StaffDashboard = () => {
     setMessage(null);
     try {
       const response = await api.post(`/staff/coordinators/${student._id}/remind-initiative`);
-      setMessage({ 
-        type: 'success', 
+      setMessage({
+        type: 'success',
         text: response.data.message || `Initiative reminder dispatched to ${student.name} (${student.email}) successfully.`
       });
       setRemindedStudentIds(prev => [...prev, student._id]);
       setSendingReminderId(null);
-      
-      // Refresh activity metrics in background
+
       const updatedActivity = await api.get('/staff/coordinators/activity');
       setCoordinatorActivity(updatedActivity.data.data || []);
     } catch (error) {
@@ -136,7 +153,7 @@ const StaffDashboard = () => {
     try {
       await api.put(`/alumni/${alumniId}/escalation`, {
         escalationLevel: newLevel,
-        remark: `Updated by Staff Coordinator`
+        remark: 'Updated by Staff Coordinator'
       });
       fetchData();
     } catch (error) {
@@ -144,138 +161,115 @@ const StaffDashboard = () => {
     }
   };
 
-  const unassignedOrAllAlumni = alumniList;
-  const level2EscalationQueue = alumniList.filter(a => a.escalationLevel === 'LEVEL_2_STAFF');
-  const inactiveCount = coordinatorActivity.filter(s => s.isInactive).length;
+  const tabs = [
+    { id: 'allocation', label: 'Quota Allocation Manager', icon: UserPlus },
+    {
+      id: 'escalations',
+      label: 'Level-2 Escalation Queue',
+      icon: AlertTriangle,
+      count: level2EscalationQueue.length,
+      badgeTone: level2EscalationQueue.length > 0 ? 'danger' : undefined
+    },
+    {
+      id: 'activity',
+      label: 'Coordinator Activity & Reminders',
+      icon: Clock,
+      count: inactiveCount > 0 ? inactiveCount : undefined,
+      badgeTone: inactiveCount > 0 ? 'danger' : undefined
+    }
+  ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
-      <Navbar />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-8 space-y-6">
-        
-        {/* Banner Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#151D2F] p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Staff Coordinator Operations Hub</span>
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              Quota allocation manager and Department Level-2 escalation review
-            </p>
-          </div>
+    <PageShell>
+      {/* Hero Banner */}
+      <PageBanner
+        title="Staff Coordinator Operations Hub"
+        subtitle="Manage student outreach quotas, allocate alumni records, dispatch initiative emails, and review Level-2 escalations."
+        icon={Users}
+        iconTint="violet"
+        actions={
           <button
+            type="button"
             onClick={fetchData}
-            className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 transition-all self-start md:self-auto shadow-sm"
+            className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 transition-all shadow-sm"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#7C3AED] dark:text-purple-400 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Dashboard</span>
           </button>
-        </div>
+        }
+      />
 
-        {/* Student Coordinators Quota Cards */}
-        <div>
-          <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            Active Student Coordinators Workload ({students.length})
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {students.map((st) => (
-              <div key={st._id} className="p-4 rounded-xl bg-slate-50 dark:bg-[#151D2F] border border-slate-200 dark:border-slate-700 space-y-2 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 dark:text-white text-sm">{st.name}</span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                    {st.department || 'General'}
-                  </span>
+      {/* Student Coordinators Workload Cards */}
+      <div>
+        <h3 className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+          <Users className="w-4 h-4 text-[#7C3AED] dark:text-purple-400" />
+          <span>Active Student Coordinators Workload ({students.length})</span>
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {students.map((st) => (
+            <PanelCard key={st._id} className="p-5 space-y-3 hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900 dark:text-white text-sm truncate">{st.name}</span>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5F3FF] dark:bg-purple-950/60 text-[#6D28D9] dark:text-purple-300 border border-purple-200 dark:border-purple-800 whitespace-nowrap">
+                  {st.department || 'General'}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">{st.email}</div>
+
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-800 text-center text-xs">
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                  <div className="font-extrabold text-slate-900 dark:text-white tabular-nums">{st.totalAssigned}</div>
+                  <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Assigned</div>
                 </div>
-                <div className="text-xs text-slate-600 dark:text-slate-400">{st.email}</div>
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-center text-xs">
-                  <div>
-                    <div className="font-bold text-slate-900 dark:text-white">{st.totalAssigned}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Assigned</div>
-                  </div>
-                  <div>
-                    <div className="font-bold text-amber-700 dark:text-amber-400">{st.pendingSubmission}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Pending</div>
-                  </div>
-                  <div>
-                    <div className="font-bold text-emerald-700 dark:text-emerald-400">{st.submitted}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Verified</div>
-                  </div>
+                <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30">
+                  <div className="font-extrabold text-amber-700 dark:text-amber-400 tabular-nums">{st.pendingSubmission}</div>
+                  <div className="text-[10px] font-semibold text-amber-700/80 dark:text-amber-400/80">Pending</div>
                 </div>
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => handleSendInitiativeEmail(st._id)}
-                    disabled={sendingEmailId === st._id}
-                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition disabled:opacity-50 shadow-sm"
-                    title="Dispatch assignment & outreach initiative email to this student coordinator"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>{sendingEmailId === st._id ? 'Dispatching Mail...' : 'Dispatch Assignment & Initiative Mail'}</span>
-                  </button>
+                <div className="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+                  <div className="font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">{st.submitted}</div>
+                  <div className="text-[10px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">Verified</div>
                 </div>
               </div>
-            ))}
-          </div>
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleSendInitiativeEmail(st._id)}
+                  disabled={sendingEmailId === st._id}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition disabled:opacity-50 shadow-sm"
+                  title="Dispatch assignment & outreach initiative email to this student coordinator"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>{sendingEmailId === st._id ? 'Dispatching Mail...' : 'Dispatch Assignment & Initiative Mail'}</span>
+                </button>
+              </div>
+            </PanelCard>
+          ))}
         </div>
+      </div>
 
-        {/* Tabs */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 gap-6">
-          <button
-            onClick={() => setActiveTab('allocation')}
-            className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-              activeTab === 'allocation' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Quota Allocation Manager</span>
-          </button>
+      {/* Tabs */}
+      <TabBar tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
-          <button
-            onClick={() => setActiveTab('escalations')}
-            className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-              activeTab === 'escalations' ? 'border-amber-600 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>Level-2 Escalation Queue ({level2EscalationQueue.length})</span>
-          </button>
+      {/* Notification Message */}
+      <AlertBanner
+        type={message?.type}
+        message={message?.text}
+        onClose={() => setMessage(null)}
+      />
 
-          <button
-            onClick={() => setActiveTab('activity')}
-            className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-              activeTab === 'activity' ? 'border-[#7C3AED] text-[#7C3AED] dark:text-[#A78BFA]' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>Coordinator Activity & Reminders</span>
-            {inactiveCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800">
-                {inactiveCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Notification Message */}
-        {message && (
-          <div className={`p-3.5 rounded-xl border text-xs font-semibold ${
-            message.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800' : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-          }`}>
-            {message.text}
-          </div>
-        )}
-
-        {/* Tab 1: Allocation Manager */}
-        {activeTab === 'allocation' && (
-          <div className="space-y-4">
-            
-            {/* Allocation Bar */}
-            <form onSubmit={handleAllocateSubmit} className="bg-white dark:bg-[#151D2F] p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Tab 1: Quota Allocation Manager */}
+      {activeTab === 'allocation' && (
+        <div className="space-y-4">
+          <form onSubmit={handleAllocateSubmit}>
+            <FilterBar>
               <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Selected: <strong className="text-indigo-700 dark:text-indigo-400 text-sm">{selectedAlumniIds.length}</strong> records
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Selected:{' '}
+                  <strong className="text-[#7C3AED] dark:text-purple-400 text-sm tabular-nums">
+                    {selectedAlumniIds.length}
+                  </strong>{' '}
+                  records
                 </span>
               </div>
 
@@ -284,7 +278,7 @@ const StaffDashboard = () => {
                   required
                   value={targetStudentId}
                   onChange={(e) => setTargetStudentId(e.target.value)}
-                  className="bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 w-full sm:w-64 cursor-pointer"
+                  className={`${SELECT_CLASS} w-full sm:w-72`}
                 >
                   <option value="">-- Select Student Coordinator --</option>
                   {students.map((st) => (
@@ -297,171 +291,171 @@ const StaffDashboard = () => {
                 <button
                   type="submit"
                   disabled={selectedAlumniIds.length === 0 || !targetStudentId || allocating}
-                  className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 disabled:opacity-50 shrink-0"
+                  className="flex items-center gap-2 bg-[#7C3AED] hover:bg-[#6D28D9] text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm shadow-purple-600/20 disabled:opacity-50 shrink-0 transition"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>{allocating ? 'Allocating...' : 'Assign Selected'}</span>
                 </button>
               </div>
-            </form>
+            </FilterBar>
+          </form>
 
-            {/* Master Allocation Table */}
-            <div className="bg-white dark:bg-[#151D2F] rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
-                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700">
-                    <tr>
-                      <th className="py-3.5 px-4 w-10">
-                        <input
-                          type="checkbox"
-                          checked={selectedAlumniIds.length > 0 && selectedAlumniIds.length === unassignedOrAllAlumni.length}
-                          onChange={handleToggleSelectAll}
-                          className="rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600"
-                        />
-                      </th>
-                      <th className="py-3.5 px-4">Alumni Name</th>
-                      <th className="py-3.5 px-4">Batch</th>
-                      <th className="py-3.5 px-4">Currently Assigned To</th>
-                      <th className="py-3.5 px-4">Contact Status</th>
-                      <th className="py-3.5 px-4">Verification Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {unassignedOrAllAlumni.map((record) => (
-                      <tr key={record._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <input
-                            type="checkbox"
-                            checked={selectedAlumniIds.includes(record._id)}
-                            onChange={() => handleToggleSelect(record._id)}
-                            className="rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600"
-                          />
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
-                          {record.name}
-                          <div className="text-slate-500 dark:text-slate-400 text-[11px] font-normal">
-                            {record.mobile || record.email || '—'}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-indigo-700 dark:text-indigo-400 font-mono font-semibold">
-                          <span>{record.batch || '—'}</span>
-                          {record.department && (
-                            <span className="ml-1.5 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              {record.department}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-medium">
-                          {record.assignedTo ? record.assignedTo.name : <span className="text-amber-700 dark:text-amber-400 italic font-semibold">Unassigned</span>}
-                        </td>
-                        <td className="py-3.5 px-4"><ContactBadge status={record.contactStatus} /></td>
-                        <td className="py-3.5 px-4"><StageBadge stage={record.verificationStage} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* Tab 2: Level-2 Escalation Queue */}
-        {activeTab === 'escalations' && (
-          <div className="bg-white dark:bg-[#151D2F] rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex items-center justify-between font-medium">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Records auto-escalated due to unreachable call outcomes (Switched Off / Invalid Number / No Answer)</span>
-              </div>
-            </div>
-
+          <TableWrapper>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
-                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700">
+                <thead className={TABLE_HEAD_CLASS}>
                   <tr>
+                    <th className="py-3.5 px-4 w-10">
+                      <input
+                        type="checkbox"
+                        checked={selectedAlumniIds.length > 0 && selectedAlumniIds.length === unassignedOrAllAlumni.length}
+                        onChange={handleToggleSelectAll}
+                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] focus:ring-[#7C3AED]"
+                      />
+                    </th>
                     <th className="py-3.5 px-4">Alumni Name</th>
-                    <th className="py-3.5 px-4">Contact Info</th>
-                    <th className="py-3.5 px-4">Assigned Student</th>
-                    <th className="py-3.5 px-4">Recent Outreach Remarks</th>
-                    <th className="py-3.5 px-4 text-right">Escalation Actions</th>
+                    <th className="py-3.5 px-4">Batch & Dept</th>
+                    <th className="py-3.5 px-4">Currently Assigned To</th>
+                    <th className="py-3.5 px-4">Contact Status</th>
+                    <th className="py-3.5 px-4">Verification Stage</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                  {level2EscalationQueue.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                        No Level-2 escalations currently active.
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                  {unassignedOrAllAlumni.map((record) => (
+                    <tr key={record._id} className={TABLE_ROW_CLASS}>
+                      <td className="py-3.5 px-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedAlumniIds.includes(record._id)}
+                          onChange={() => handleToggleSelect(record._id)}
+                          className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] focus:ring-[#7C3AED]"
+                        />
                       </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-slate-900 dark:text-white">{record.name}</div>
+                        <div className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                          {record.mobile || record.email || '—'}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-[#7C3AED] dark:text-purple-400 font-mono font-semibold">
+                        <span>{record.batch || '—'}</span>
+                        {record.department && (
+                          <span className="ml-1.5 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            {record.department}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-medium">
+                        {record.assignedTo ? record.assignedTo.name : <span className="text-amber-700 dark:text-amber-400 italic font-semibold">Unassigned</span>}
+                      </td>
+                      <td className="py-3.5 px-4"><ContactBadge status={record.contactStatus} /></td>
+                      <td className="py-3.5 px-4"><StageBadge stage={record.verificationStage} /></td>
                     </tr>
-                  ) : (
-                    level2EscalationQueue.map((record) => (
-                      <tr key={record._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
-                          {record.name}
-                          <div className="text-indigo-700 dark:text-indigo-400 font-mono text-[11px] font-normal">Batch {record.batch}</div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-slate-800 dark:text-slate-200">{record.mobile}</div>
-                          <div className="text-slate-500 dark:text-slate-400">{record.email}</div>
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-medium">
-                          {record.assignedTo?.name || 'Unassigned'}
-                        </td>
-                        <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400 italic">
-                          {record.callLogs?.[record.callLogs.length - 1]?.remarks || 'No remarks'}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleEscalationUpdate(record._id, 'NONE')}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 transition-colors"
-                            >
-                              Resolve Level-2
-                            </button>
-                            <button
-                              onClick={() => handleEscalationUpdate(record._id, 'LEVEL_3_HOD')}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700 hover:bg-purple-100 transition-colors"
-                            >
-                              Escalate to Head (L-3)
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
+          </TableWrapper>
+        </div>
+      )}
+
+      {/* Tab 2: Level-2 Escalation Queue */}
+      {activeTab === 'escalations' && (
+        <TableWrapper>
+          <div className="p-4 bg-amber-50/90 dark:bg-amber-950/50 border-b border-amber-200/80 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-xs flex items-center gap-2 font-semibold">
+            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>Records auto-escalated due to unreachable call outcomes (Switched Off / Invalid Number / No Answer)</span>
           </div>
-        )}
 
-        {/* Tab 3: Student Coordinator Activity Monitor & Actionable Reminders */}
-        {activeTab === 'activity' && (
-          <div className="bg-white dark:bg-[#151D2F] rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#7C3AED] dark:text-[#A78BFA]" />
-                  <span>Student Coordinator Activity Monitor</span>
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Monitors Student Coordinators with pending outreach assignments and triggers official initiative & reminder emails to coordinators inactive for 3+ days.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  Total: <strong className="text-slate-900 dark:text-white">{coordinatorActivity.length}</strong>
-                </span>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                  Inactive (3+ Days): <strong className="text-rose-800 dark:text-rose-200">{inactiveCount}</strong>
-                </span>
-              </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
+              <thead className={TABLE_HEAD_CLASS}>
+                <tr>
+                  <th className="py-3.5 px-4">Alumni Name</th>
+                  <th className="py-3.5 px-4">Contact Info</th>
+                  <th className="py-3.5 px-4">Assigned Student</th>
+                  <th className="py-3.5 px-4">Recent Outreach Remarks</th>
+                  <th className="py-3.5 px-4 text-right">Escalation Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                {level2EscalationQueue.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-slate-500 dark:text-slate-400 italic">
+                      No Level-2 escalations currently active.
+                    </td>
+                  </tr>
+                ) : (
+                  level2EscalationQueue.map((record) => (
+                    <tr key={record._id} className={TABLE_ROW_CLASS}>
+                      <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
+                        {record.name}
+                        <div className="text-[#7C3AED] dark:text-purple-400 font-mono text-[11px] font-normal">Batch {record.batch || '—'}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 font-mono">{record.mobile || '—'}</div>
+                        <div className="text-slate-500 dark:text-slate-400">{record.email || '—'}</div>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-medium">
+                        {record.assignedTo?.name || 'Unassigned'}
+                      </td>
+                      <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-400 italic">
+                        {record.callLogs?.[record.callLogs.length - 1]?.remarks || 'No remarks'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEscalationUpdate(record._id, 'NONE')}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 hover:bg-emerald-100 transition-colors"
+                          >
+                            Resolve Level-2
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEscalationUpdate(record._id, 'LEVEL_3_HOD')}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F5F3FF] dark:bg-purple-950/60 text-[#6D28D9] dark:text-purple-300 border border-purple-200 dark:border-purple-700 hover:bg-[#EDE9FE] transition-colors"
+                          >
+                            Escalate to Head (L-3)
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </TableWrapper>
+      )}
+
+      {/* Tab 3: Student Coordinator Activity Monitor & Actionable Reminders */}
+      {activeTab === 'activity' && (
+        <PanelCard className="p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold font-display text-slate-900 dark:text-white flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#7C3AED] dark:text-purple-400" />
+                <span>Student Coordinator Activity Monitor</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                Monitors Student Coordinators with pending outreach assignments and triggers official initiative & reminder emails to coordinators inactive for 3+ days.
+              </p>
             </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 tabular-nums">
+                Total: <strong className="text-slate-900 dark:text-white">{coordinatorActivity.length}</strong>
+              </span>
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 tabular-nums">
+                Inactive (3+ Days): <strong className="text-rose-800 dark:text-rose-200">{inactiveCount}</strong>
+              </span>
+            </div>
+          </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151D2F]">
+          <TableWrapper>
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
-                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700">
+                <thead className={TABLE_HEAD_CLASS}>
                   <tr>
                     <th className="py-3 px-4">Student Name</th>
                     <th className="py-3 px-4">Department & Year</th>
@@ -471,7 +465,7 @@ const StaffDashboard = () => {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
                   {coordinatorActivity.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-10 text-center text-slate-500 dark:text-slate-400 italic">
@@ -482,7 +476,7 @@ const StaffDashboard = () => {
                     coordinatorActivity.map((student) => {
                       const isSentToday = student.remindedToday || remindedStudentIds.includes(student._id);
                       return (
-                        <tr key={student._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <tr key={student._id} className={TABLE_ROW_CLASS}>
                           <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                             <div>{student.name}</div>
                             <div className="text-[10px] text-slate-500 font-normal">Student Coordinator</div>
@@ -494,33 +488,34 @@ const StaffDashboard = () => {
                             {student.email}
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-1 rounded text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700 tabular-nums">
                               {student.pendingCount} pending
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
                             {student.isInactive ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-700 whitespace-nowrap">
                                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                                <span>⚠ Inactive (3+ Days)</span>
+                                <span>Inactive (3+ Days)</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 whitespace-nowrap">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>✓ Active</span>
+                                <span>Active</span>
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
                             {!student.isInactive ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
                                 <span>On Track</span>
                               </span>
                             ) : isSentToday ? (
                               <button
+                                type="button"
                                 disabled
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 opacity-90 cursor-not-allowed"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 opacity-90 cursor-not-allowed"
                                 title="Reminder email has already been dispatched today"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -528,9 +523,10 @@ const StaffDashboard = () => {
                               </button>
                             ) : (
                               <button
+                                type="button"
                                 onClick={() => handleSendInitiativeReminder(student)}
                                 disabled={sendingReminderId === student._id}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm hover:opacity-90 transition disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm transition disabled:opacity-50"
                                 title="Dispatch initiative reminder email to this inactive coordinator"
                               >
                                 {sendingReminderId === student._id ? (
@@ -554,11 +550,10 @@ const StaffDashboard = () => {
                 </tbody>
               </table>
             </div>
-          </div>
-        )}
-
-      </main>
-    </div>
+          </TableWrapper>
+        </PanelCard>
+      )}
+    </PageShell>
   );
 };
 

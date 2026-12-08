@@ -234,11 +234,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#003366] dark:text-sky-400">
+            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#7C3AED] dark:text-purple-400">
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#003366] dark:text-sky-400 flex items-center gap-2">
+              <h2 className="text-base font-extrabold text-[#7C3AED] dark:text-purple-400 flex items-center gap-2">
                 <span>Alumni Master Sheet Verification & Update</span>
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -260,7 +260,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           <button
             onClick={() => setActiveTab('personal')}
             className={`pb-3 pt-2 text-xs font-bold flex items-center gap-1.5 border-b-2 px-3 transition-all ${
-              activeTab === 'personal' ? 'border-[#003366] dark:border-sky-400 text-[#003366] dark:text-sky-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              activeTab === 'personal' ? 'border-[#7C3AED] dark:border-purple-400 text-[#7C3AED] dark:text-purple-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <User className="w-3.5 h-3.5" />
@@ -270,7 +270,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           <button
             onClick={() => setActiveTab('location')}
             className={`pb-3 pt-2 text-xs font-bold flex items-center gap-1.5 border-b-2 px-3 transition-all ${
-              activeTab === 'location' ? 'border-[#003366] dark:border-sky-400 text-[#003366] dark:text-sky-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              activeTab === 'location' ? 'border-[#7C3AED] dark:border-purple-400 text-[#7C3AED] dark:text-purple-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -280,7 +280,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           <button
             onClick={() => setActiveTab('academics')}
             className={`pb-3 pt-2 text-xs font-bold flex items-center gap-1.5 border-b-2 px-3 transition-all ${
-              activeTab === 'academics' ? 'border-[#003366] dark:border-sky-400 text-[#003366] dark:text-sky-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              activeTab === 'academics' ? 'border-[#7C3AED] dark:border-purple-400 text-[#7C3AED] dark:text-purple-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5" />
@@ -290,7 +290,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           <button
             onClick={() => setActiveTab('professional')}
             className={`pb-3 pt-2 text-xs font-bold flex items-center gap-1.5 border-b-2 px-3 transition-all ${
-              activeTab === 'professional' ? 'border-[#003366] dark:border-sky-400 text-[#003366] dark:text-sky-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              activeTab === 'professional' ? 'border-[#7C3AED] dark:border-purple-400 text-[#7C3AED] dark:text-purple-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
@@ -300,7 +300,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           <button
             onClick={() => setActiveTab('engagement')}
             className={`pb-3 pt-2 text-xs font-bold flex items-center gap-1.5 border-b-2 px-3 transition-all ${
-              activeTab === 'engagement' ? 'border-[#003366] dark:border-sky-400 text-[#003366] dark:text-sky-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              activeTab === 'engagement' ? 'border-[#7C3AED] dark:border-purple-400 text-[#7C3AED] dark:text-purple-400' : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <HeartHandshake className="w-3.5 h-3.5" />
@@ -311,7 +311,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
         {/* Modal Body */}
         {loading ? (
           <div className="p-12 text-center text-slate-500 dark:text-slate-400 text-sm flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-2 border-[#003366] dark:border-sky-400 border-t-transparent rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-[#7C3AED] dark:border-purple-400 border-t-transparent rounded-full animate-spin" />
             <span>Pre-filling record from Master Sheet...</span>
           </div>
         ) : (
@@ -346,7 +346,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                 <div className="flex items-center justify-between bg-white dark:bg-[#151D2F] p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-sm">
                   <span className="text-slate-600 dark:text-slate-400 font-semibold">Master Sheet Attribute Status:</span>
                   <span className="text-slate-800 dark:text-slate-200 font-mono text-[11px]">
-                    Profile Updated On: <strong className="text-[#0077B5] dark:text-sky-400">{formData.profileUpdatedOn || 'Initial Import'}</strong>
+                    Profile Updated On: <strong className="text-[#7C3AED] dark:text-purple-400">{formData.profileUpdatedOn || 'Initial Import'}</strong>
                   </span>
                 </div>
 
@@ -358,7 +358,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       required
                       value={formData.name}
                       onChange={(e) => handleInputChange('name', e.target.value)}
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -367,7 +367,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                     <select
                       value={formData.gender}
                       onChange={(e) => handleInputChange('gender', e.target.value)}
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5] cursor-pointer"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                     >
                       <option value="" className="dark:bg-[#1E293B]">Select Gender</option>
                       <option value="Male" className="dark:bg-[#1E293B]">Male</option>
@@ -384,7 +384,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.mobile}
                       onChange={(e) => handleInputChange('mobile', e.target.value)}
                       placeholder="e.g. 9876543210"
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -394,7 +394,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       type="date"
                       value={formData.dob}
                       onChange={(e) => handleInputChange('dob', e.target.value)}
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -405,7 +405,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
                       placeholder="alumni@example.com"
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -416,7 +416,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.label}
                       onChange={(e) => handleInputChange('label', e.target.value)}
                       placeholder="e.g. BE 1996, CSE"
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -434,7 +434,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.currentLocation}
                       onChange={(e) => handleInputChange('currentLocation', e.target.value)}
                       placeholder="e.g. Bangalore, Karnataka"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -445,7 +445,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.homeTown}
                       onChange={(e) => handleInputChange('homeTown', e.target.value)}
                       placeholder="e.g. Madurai"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -456,7 +456,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.areaInCityTownLocation}
                       onChange={(e) => handleInputChange('areaInCityTownLocation', e.target.value)}
                       placeholder="e.g. HSR Layout Sector 1"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -467,7 +467,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.chapter}
                       onChange={(e) => handleInputChange('chapter', e.target.value)}
                       placeholder="e.g. Bangalore Chapter"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -478,7 +478,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.correspondenceAddress}
                       onChange={(e) => handleInputChange('correspondenceAddress', e.target.value)}
                       placeholder="Street, Flat No, Building..."
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -488,7 +488,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       type="text"
                       value={formData.correspondenceCity}
                       onChange={(e) => handleInputChange('correspondenceCity', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -498,7 +498,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       type="text"
                       value={formData.correspondenceState}
                       onChange={(e) => handleInputChange('correspondenceState', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -508,7 +508,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       type="text"
                       value={formData.correspondencePincode}
                       onChange={(e) => handleInputChange('correspondencePincode', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -526,7 +526,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.educationalCourse}
                       onChange={(e) => handleInputChange('educationalCourse', e.target.value)}
                       placeholder="e.g. B.Tech Computer Science"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -537,7 +537,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.educationalInstitute}
                       onChange={(e) => handleInputChange('educationalInstitute', e.target.value)}
                       placeholder="e.g. College of Engineering"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -546,7 +546,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                     <select
                       value={formData.department}
                       onChange={(e) => handleInputChange('department', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5] cursor-pointer"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                     >
                       <option value="CSE">CSE</option>
                       <option value="IT">IT</option>
@@ -566,7 +566,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.startYear}
                       onChange={(e) => handleInputChange('startYear', e.target.value)}
                       placeholder="e.g. 1992"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -580,7 +580,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                         handleInputChange('batch', e.target.value);
                       }}
                       placeholder="e.g. 1996"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -598,7 +598,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.company}
                       onChange={(e) => handleInputChange('company', e.target.value)}
                       placeholder="e.g. Microsoft, Infosys"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -609,7 +609,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.position}
                       onChange={(e) => handleInputChange('position', e.target.value)}
                       placeholder="e.g. VP Engineering"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -620,7 +620,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.workExperienceYears}
                       onChange={(e) => handleInputChange('workExperienceYears', e.target.value)}
                       placeholder="e.g. 10"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -631,7 +631,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.industriesWorkedIn}
                       onChange={(e) => handleInputChange('industriesWorkedIn', e.target.value)}
                       placeholder="e.g. FinTech, Cloud Computing"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -642,7 +642,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.rolesPlayed}
                       onChange={(e) => handleInputChange('rolesPlayed', e.target.value)}
                       placeholder="e.g. Tech Lead, Product Owner"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -653,7 +653,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.skills}
                       onChange={(e) => handleInputChange('skills', e.target.value)}
                       placeholder="e.g. React, Node.js, Python"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -664,7 +664,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.linkedin}
                       onChange={(e) => handleInputChange('linkedin', e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
@@ -675,7 +675,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.facebook}
                       onChange={(e) => handleInputChange('facebook', e.target.value)}
                       placeholder="https://facebook.com/username"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -688,37 +688,37 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                 
                 {/* Engagement Preferences Toggles */}
                 <div className="bg-white dark:bg-[#151D2F] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
-                  <h4 className="text-xs font-bold text-[#003366] dark:text-sky-400 uppercase tracking-wider">
+                  <h4 className="text-xs font-bold text-[#7C3AED] dark:text-purple-400 uppercase tracking-wider">
                     Contribution & Engagement Preferences
                   </h4>
 
                   <div className="space-y-2 text-xs">
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#0077B5] dark:hover:border-sky-400 transition-colors">
+                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
                       <input
                         type="checkbox"
                         checked={formData.wouldYouLikeToMentor}
                         onChange={(e) => handleInputChange('wouldYouLikeToMentor', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#003366] dark:text-sky-400 focus:ring-[#0077B5] w-4 h-4"
+                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">Would you like to Mentor students?</span>
                     </label>
 
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#0077B5] dark:hover:border-sky-400 transition-colors">
+                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
                       <input
                         type="checkbox"
                         checked={formData.wouldYouLikeToBeAVolunteer}
                         onChange={(e) => handleInputChange('wouldYouLikeToBeAVolunteer', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#003366] dark:text-sky-400 focus:ring-[#0077B5] w-4 h-4"
+                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">Would you like to be a volunteer / webinar speaker?</span>
                     </label>
 
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#0077B5] dark:hover:border-sky-400 transition-colors">
+                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
                       <input
                         type="checkbox"
                         checked={formData.contributeToScholarships}
                         onChange={(e) => handleInputChange('contributeToScholarships', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#003366] dark:text-sky-400 focus:ring-[#0077B5] w-4 h-4"
+                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">Do you want to contribute to scholarships for students?</span>
                     </label>
@@ -727,8 +727,8 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
 
                 {/* Outreach & Call Verification Controls */}
                 <div className="bg-white dark:bg-[#151D2F] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
-                  <h4 className="text-xs font-bold text-[#003366] dark:text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#0077B5] dark:text-sky-400" />
+                  <h4 className="text-xs font-bold text-[#7C3AED] dark:text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#7C3AED] dark:text-purple-400" />
                     <span>Outreach Status & Verification Remarks</span>
                   </h4>
 
@@ -738,7 +738,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       <select
                         value={formData.contactStatus}
                         onChange={(e) => handleInputChange('contactStatus', e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5] cursor-pointer"
+                        className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                       >
                         <option value="REACHED_COMPLETE" className="dark:bg-[#1E293B]">Reached & Fully Verified (Complete)</option>
                         <option value="REACHED_INCOMPLETE" className="dark:bg-[#1E293B]">Reached (Partial Details Received)</option>
@@ -752,7 +752,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       <select
                         value={formData.callOutcome}
                         onChange={(e) => handleInputChange('callOutcome', e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5] cursor-pointer"
+                        className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                       >
                         <option value="ATTENDED" className="dark:bg-[#1E293B]">Attended & Verified</option>
                         <option value="NOT_CONNECTED" className="dark:bg-[#1E293B]">Ring No Answer / Not Connected</option>
@@ -769,7 +769,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                       value={formData.verificationRemarks}
                       onChange={(e) => handleInputChange('verificationRemarks', e.target.value)}
                       placeholder="Record call summary, new details verified, or callback notes..."
-                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#0077B5] focus:ring-1 focus:ring-[#0077B5]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -792,16 +792,16 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
             <button
               onClick={() => handleSubmit(false)}
               disabled={saving}
-              className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#003366] dark:text-sky-400 bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition-all disabled:opacity-50 shadow-sm"
+              className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#7C3AED] dark:text-purple-400 bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition-all disabled:opacity-50 shadow-sm"
             >
-              <Save className="w-4 h-4 text-[#0077B5] dark:text-sky-400" />
+              <Save className="w-4 h-4 text-[#7C3AED] dark:text-purple-400" />
               <span>Save Progress</span>
             </button>
 
             <button
               onClick={() => handleSubmit(true)}
               disabled={saving}
-              className="flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#003366] hover:bg-[#002244] rounded-xl shadow-md transition-all disabled:opacity-50"
+              className="flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] rounded-xl shadow-md transition-all disabled:opacity-50"
             >
               {saving ? (
                 <>

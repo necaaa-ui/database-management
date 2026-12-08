@@ -71,7 +71,7 @@ const StudentRegister = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] flex flex-col justify-center items-center px-4 py-12 text-slate-900 dark:text-slate-100 transition-colors relative">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] bg-[radial-gradient(ellipse_at_top,_rgba(124,58,237,0.09),_transparent_55%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(124,58,237,0.16),_transparent_55%)] flex flex-col justify-center items-center px-4 py-12 text-slate-900 dark:text-slate-100 transition-colors relative">
       
       {/* Top Right Floating Theme Toggle */}
       <div className="absolute top-6 right-6 z-20">
@@ -79,15 +79,15 @@ const StudentRegister = () => {
       </div>
 
       {/* Container Box */}
-      <div className="w-full max-w-md bg-white dark:bg-[#151D2F] border border-slate-200 dark:border-slate-700 rounded-3xl p-8 shadow-xl space-y-6">
+      <div className="w-full max-w-md bg-white dark:bg-[#151D2F] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/30 space-y-6">
         
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 rounded-2xl bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-800 text-[#7C3AED] dark:text-purple-400 mb-1">
+          <div className="inline-flex p-3 rounded-2xl bg-[#F5F3FF] dark:bg-purple-950/60 border border-purple-200/80 dark:border-purple-800/70 text-[#7C3AED] dark:text-purple-400 mb-1">
             <ShieldCheck size={28} />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Student Coordinator Self-Registration</h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400">Institutional Alumni Outreach Portal Access Request</p>
+          <h1 className="text-2xl font-extrabold font-display text-slate-900 dark:text-white tracking-tight">Student Coordinator Self-Registration</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Institutional Alumni Outreach Portal Access Request</p>
         </div>
 
         {/* Informational Alert Box */}

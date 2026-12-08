@@ -199,7 +199,7 @@ const StudentWalletCard = () => {
             ) : currentBalance > 0 ? (
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="w-full py-3 px-4 rounded-xl text-xs font-extrabold bg-[#003366] hover:bg-[#002244] text-white shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 rounded-xl text-xs font-extrabold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm shadow-purple-600/20 transition-all flex items-center justify-center gap-2"
               >
                 <IndianRupee className="w-4 h-4 text-emerald-400" />
                 <span>Request Cheque Validation (Claim ₹{currentBalance})</span>
@@ -360,7 +360,7 @@ const StudentWalletCard = () => {
                   type="button"
                   onClick={handleRequestPayout}
                   disabled={requesting}
-                  className="px-5 py-2 rounded-xl text-xs font-extrabold bg-[#003366] hover:bg-[#002244] text-white shadow-md disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg text-xs font-extrabold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm shadow-purple-600/20 disabled:opacity-50"
                 >
                   {requesting ? 'Submitting Claim...' : 'Confirm & Send Request'}
                 </button>

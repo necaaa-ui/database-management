@@ -6,51 +6,83 @@
   :root {
     --bg-primary: #F8FAFC;
     --bg-card: #FFFFFF;
-    --brand-navy: #003366;
-    --brand-navy-hover: #002244;
-    --accent-blue: #0077B5;
-    --border-color: #CBD5E1;
+    --brand-primary: #7C3AED;
+    --brand-primary-hover: #6D28D9;
+    --brand-primary-tint: #EDE9FE;
+    --border-color: rgba(226, 232, 240, 0.8);
     --text-primary: #0F172A;
     --text-muted: #64748B;
     --accent-success: #16A34A;
   }
 
+  .dark {
+    --bg-primary: #0B0F19;
+    --bg-card: #151D2F;
+    --border-color: #1E293B;
+    --text-primary: #F8FAFC;
+    --text-muted: #94A3B8;
+  }
+
   body {
     background-color: var(--bg-primary);
     color: var(--text-primary);
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* Light Theme Card Panels */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surface Panels */
 .glass-panel {
   background: #FFFFFF;
-  border: 1px solid #CBD5E1;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+}
+
+.dark .glass-panel {
+  background: #151D2F;
+  border-color: #1E293B;
 }
 
 .glass-card {
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
 }
 
-/* Clean Scrollbar with Navy Blue Thumb */
+.dark .glass-card {
+  background: #0F172A;
+  border-color: #1E293B;
+}
+
+/* Clean Violet-Tinted Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 51, 102, 0.4);
+  background: rgba(124, 58, 237, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 51, 102, 0.8);
+  background: rgba(124, 58, 237, 0.55);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.28);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.55);
 }
