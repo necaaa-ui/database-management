@@ -57,9 +57,9 @@ const HeadOfficerDashboard = () => {
     try {
       await api.put(`/alumni/${alumniId}/escalation`, {
         escalationLevel: newLevel,
-        remark: `Escalation status updated by Head Officer (${user?.name || 'HOD'})`
+        remark: `Escalation status updated by Head Officer (${user?.name || 'Head Officer'})`
       });
-      setActionMessage({ type: 'success', text: `Escalation updated to ${newLevel} successfully!` });
+      setActionMessage({ type: 'success', text: `Escalation updated successfully!` });
       fetchData();
     } catch (error) {
       console.error('Error updating escalation:', error);

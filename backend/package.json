@@ -6,9 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "seed": "node seed.js",
     "migrate:passwords": "node scripts/hashExistingPasswords.js",
-    "cleanup:garbage": "node scripts/cleanupGarbageAlumni.js"
+    "cleanup:garbage": "node scripts/cleanupGarbageAlumni.js",
+    "migrate:hod-text": "node scripts/replaceHodText.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

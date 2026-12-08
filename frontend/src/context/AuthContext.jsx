@@ -3,22 +3,20 @@ import api from '../services/api';
 
 const AuthContext = createContext();
 
+export const VALID_ROLES = [
+  'STUDENT_COORDINATOR',
+  'STAFF_COORDINATOR',
+  'CHAMBER_BACK_OFFICER',
+  'BACK_OFFICER',
+  'HEAD_OFFICER',
+  'ADMIN'
+];
+
 export const getRoleDashboard = (role) => {
-  switch (role) {
-    case 'STUDENT_COORDINATOR':
-      return '/student';
-    case 'STAFF_COORDINATOR':
-      return '/staff';
-    case 'CHAMBER_BACK_OFFICER':
-    case 'BACK_OFFICER':
-      return '/back-office';
-    case 'HEAD_OFFICER':
-      return '/head-officer';
-    case 'ADMIN':
-      return '/admin';
-    default:
-      return '/login';
+  if (VALID_ROLES.includes(role)) {
+    return '/dashboard';
   }
+  return '/login';
 };
 
 export const AuthProvider = ({ children }) => {

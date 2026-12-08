@@ -14,6 +14,13 @@ export const TABLE_HEAD_CLASS =
 export const TABLE_ROW_CLASS =
   'hover:bg-[#F5F3FF]/50 dark:hover:bg-slate-800/50 transition-colors';
 
+export const formatRemarkText = (text) => {
+  if (typeof text !== 'string') return text;
+  return text
+    .replace(/LEVEL_3_HOD/g, 'Level-3 Head Officer')
+    .replace(/\bHOD\b/gi, 'Head Officer');
+};
+
 /**
  * Standard widescreen authenticated layout shell with sticky Navbar.
  */

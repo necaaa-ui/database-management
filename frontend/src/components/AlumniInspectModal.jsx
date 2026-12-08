@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import { formatRemarkText } from './ui/Primitives';
 import { 
   X, CheckCircle, Phone, Mail, MapPin, 
   Briefcase, MessageSquare, Clock, UserCheck, ShieldCheck 
@@ -171,7 +172,7 @@ export default function AlumniInspectModal({ alumniId, userRole, isOpen, onClose
                     <div key={i} className="text-xs bg-white dark:bg-[#1E293B] p-2 rounded border border-slate-200 dark:border-slate-800 flex justify-between">
                       <div>
                         <span className="text-amber-700 dark:text-amber-400 font-semibold">{rem.role || rem.sender?.role || 'Officer'}: </span>
-                        <span className="text-slate-700 dark:text-slate-300">{rem.message}</span>
+                        <span className="text-slate-700 dark:text-slate-300">{formatRemarkText(rem.message)}</span>
                       </div>
                       <span className="text-slate-500 dark:text-slate-400 text-[10px]">{new Date(rem.createdAt).toLocaleDateString()}</span>
                     </div>

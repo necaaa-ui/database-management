@@ -105,7 +105,7 @@ const Login = () => {
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#F5F3FF] dark:bg-purple-950/60 border border-purple-200/90 dark:border-purple-800/70 flex items-center justify-center shadow-sm mb-4 overflow-hidden">
             {!logoError ? (
               <img
-                src="/favicon.ico"
+                src={`${import.meta.env.BASE_URL}favicon.ico`}
                 alt="NEC Logo"
                 onError={() => setLogoError(true)}
                 className="w-9 h-9 object-contain"

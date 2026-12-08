@@ -279,7 +279,7 @@ const autoSeed = async () => {
         escalationLevel: 'LEVEL_3_HOD',
         verificationStage: 'PENDING_SUBMISSION',
         adminRemarks: [
-          { sender: staffUser._id, role: 'STAFF_COORDINATOR', message: 'Escalated to HOD due to conflicting company records.', createdAt: new Date() }
+          { sender: staffUser._id, role: 'STAFF_COORDINATOR', message: 'Escalated to Head Officer due to conflicting company records.', createdAt: new Date() }
         ],
         callLogs: []
       }

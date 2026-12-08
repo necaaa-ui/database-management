@@ -98,17 +98,28 @@ const getStudentCoordinators = async (req, res) => {
   }
 };
 
+const ESCALATION_LABELS = {
+  NONE: 'None',
+  LEVEL_2_STAFF: 'Level-2 Staff',
+  LEVEL_3_HOD: 'Level-3 Head Officer',
+  LEVEL_3_HEAD_OFFICER: 'Level-3 Head Officer',
+  LEVEL_4_CHAMBER_HEAD: 'Level-4 Chamber Head'
+};
+
 // @desc    Resolve or Escalate Alumni Record
 // @route   PUT /api/alumni/:id/escalate
 // @access  Private (Staff Coordinator, Head Officer, Admin)
 const handleEscalation = async (req, res) => {
   try {
     const { escalationLevel, remark } = req.body;
-    const validLevels = ['NONE', 'LEVEL_2_STAFF', 'LEVEL_3_HOD', 'LEVEL_4_CHAMBER_HEAD'];
+    const validLevels = ['NONE', 'LEVEL_2_STAFF', 'LEVEL_3_HOD', 'LEVEL_3_HEAD_OFFICER', 'LEVEL_4_CHAMBER_HEAD'];
 
     if (!validLevels.includes(escalationLevel)) {
       return res.status(400).json({ success: false, message: 'Invalid escalation level' });
     }
+
+    const storedLevel = escalationLevel === 'LEVEL_3_HEAD_OFFICER' ? 'LEVEL_3_HOD' : escalationLevel;
+    const displayLabel = ESCALATION_LABELS[storedLevel] || storedLevel;
 
     const alumni = await Alumni.findById(req.params.id);
     if (!alumni) {
@@ -122,13 +133,13 @@ const handleEscalation = async (req, res) => {
       });
     }
 
-    alumni.escalationLevel = escalationLevel;
+    alumni.escalationLevel = storedLevel;
 
     if (remark) {
       alumni.adminRemarks.push({
         sender: req.user.id,
         role: req.user.role,
-        message: `[Escalation Status Updated to ${escalationLevel}] ${remark}`,
+        message: `[Escalation Status Updated to ${displayLabel}] ${remark}`,
         createdAt: new Date()
       });
     }
@@ -137,7 +148,7 @@ const handleEscalation = async (req, res) => {
 
     return res.json({
       success: true,
-      message: `Escalation updated to ${escalationLevel}`,
+      message: `Escalation updated to ${displayLabel}`,
       data: alumni
     });
   } catch (error) {

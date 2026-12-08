@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, MessageSquare, Send, User, Clock } from 'lucide-react';
 import api from '../services/api';
+import { formatRemarkText } from './ui/Primitives';
 
 const RemarksDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
   const [messageText, setMessageText] = useState('');
@@ -106,7 +107,7 @@ const RemarksDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
                       </div>
                     </div>
                     <p className="text-xs text-slate-800 dark:text-slate-200 pl-4 border-l-2 border-amber-500/40">
-                      {rem.message}
+                      {formatRemarkText(rem.message)}
                     </p>
                   </div>
                 ))}

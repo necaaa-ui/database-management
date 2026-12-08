@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { X, MessageSquare, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { formatRemarkText } from './ui/Primitives';
 
 export default function StudentRemarksModal({ alumniId, alumni, isOpen, onClose }) {
   const [remarks, setRemarks] = useState([]);
@@ -89,7 +90,7 @@ export default function StudentRemarksModal({ alumniId, alumni, isOpen, onClose 
                     <Clock size={10}/> {new Date(r.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <p className="text-xs text-slate-800 dark:text-slate-200 mt-1 leading-relaxed">{r.message}</p>
+                <p className="text-xs text-slate-800 dark:text-slate-200 mt-1 leading-relaxed">{formatRemarkText(r.message)}</p>
               </div>
             ))
           )}

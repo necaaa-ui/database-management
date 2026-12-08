@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+const basePath = (import.meta.env.VITE_APP_BASE_PATH || '').replace(/\/+$/, '');
+
 const getBaseURL = () => {
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
@@ -7,7 +9,7 @@ const getBaseURL = () => {
   if (typeof window !== 'undefined' && (window.location.port === '3000' || window.location.port === '5173')) {
     return 'http://localhost:5000/api';
   }
-  return '/api';
+  return `${basePath}/api`;
 };
 
 const api = axios.create({
@@ -37,8 +39,9 @@ api.interceptors.response.use(
       // Clear token and redirect to login if unauthorized
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      const loginPath = `${basePath}/login`;
+      if (window.location.pathname !== loginPath) {
+        window.location.href = loginPath;
       }
     }
     return Promise.reject(error);

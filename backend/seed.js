@@ -5,6 +5,10 @@ const Alumni = require('./models/Alumni');
 const { hashPassword } = require('./utils/password');
 
 const seedData = async () => {
+  if (!process.argv.includes('--confirm-wipe')) {
+    console.error('Aborted: seed.js clears existing User and Alumni collections. Pass --confirm-wipe only if you explicitly intend to wipe and re-seed.');
+    process.exit(1);
+  }
   try {
     await connectDB();
     console.log('Clearing existing database collections...');
@@ -288,7 +292,7 @@ const seedData = async () => {
         escalationLevel: 'LEVEL_3_HOD',
         verificationStage: 'PENDING_SUBMISSION',
         adminRemarks: [
-          { sender: staffUser._id, role: 'STAFF_COORDINATOR', message: 'Escalated to HOD due to conflicting company records.', createdAt: new Date() }
+          { sender: staffUser._id, role: 'STAFF_COORDINATOR', message: 'Escalated to Head Officer due to conflicting company records.', createdAt: new Date() }
         ],
         callLogs: []
       }

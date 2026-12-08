@@ -50,7 +50,7 @@ const Navbar = () => {
             <div className="w-10 h-10 rounded-xl bg-[#F5F3FF] dark:bg-purple-950/60 border border-purple-200/90 dark:border-purple-800/70 flex items-center justify-center shadow-sm group-hover:border-[#7C3AED] transition-all shrink-0 overflow-hidden">
               {!logoError ? (
                 <img
-                  src="/favicon.ico"
+                  src={`${import.meta.env.BASE_URL}favicon.ico`}
                   alt="NEC Logo"
                   onError={() => setLogoError(true)}
                   className="w-7 h-7 object-contain"

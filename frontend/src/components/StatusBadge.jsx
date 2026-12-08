@@ -100,10 +100,11 @@ export const EscalationBadge = ({ level }) => {
         </span>
       );
     case 'LEVEL_3_HOD':
+    case 'LEVEL_3_HEAD_OFFICER':
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-[#F5F3FF] dark:bg-purple-950/70 text-[#6D28D9] dark:text-purple-300 border border-purple-200 dark:border-purple-700/80">
           <AlertCircle className="w-3 h-3 text-[#7C3AED] dark:text-purple-400" />
-          <span>Level-3 HOD</span>
+          <span>Level-3 Head Officer</span>
         </span>
       );
     case 'LEVEL_4_CHAMBER_HEAD':
