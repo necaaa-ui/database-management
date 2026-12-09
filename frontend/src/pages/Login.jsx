@@ -141,7 +141,6 @@ const Login = () => {
               setError('Google Login Failed');
               setSubmitting(false);
             }}
-            useOneTap
             shape="rectangular"
             theme="outline"
             size="large"
