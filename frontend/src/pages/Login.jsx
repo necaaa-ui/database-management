@@ -9,44 +9,28 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('sso_error') || '';
+    }
+    return '';
+  });
   const [submitting, setSubmitting] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
-  const { login, loginWithGoogle, loginWithSSOToken } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const ssoToken = params.get('sso_token');
     const ssoError = params.get('sso_error');
 
     if (ssoError) {
       setError(ssoError);
       navigate('/login', { replace: true });
-      return;
     }
-
-    if (ssoToken) {
-      let active = true;
-      setSubmitting(true);
-      setError('');
-      loginWithSSOToken(ssoToken).then((res) => {
-        if (!active) return;
-        if (res.success) {
-          navigate(res.targetPath, { replace: true });
-        } else {
-          setError(res.message);
-          setSubmitting(false);
-          navigate('/login', { replace: true });
-        }
-      });
-      return () => {
-        active = false;
-      };
-    }
-  }, [location.search]);
+  }, [location.search, navigate]);
 
   const handleGoogleSuccess = async (credentialResponse) => {
     setError('');

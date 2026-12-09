@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth, getRoleDashboard, VALID_ROLES } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -55,6 +55,47 @@ const RootRedirect = () => {
 };
 
 function AppRoutes() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { loginWithSSOToken } = useAuth();
+  const handledSSOTokenRef = useRef(null);
+
+  const params = new URLSearchParams(location.search);
+  const ssoToken = params.get('sso_token');
+
+  useEffect(() => {
+    if (!ssoToken || handledSSOTokenRef.current === ssoToken) {
+      return;
+    }
+    handledSSOTokenRef.current = ssoToken;
+
+    loginWithSSOToken(ssoToken).then((res) => {
+      if (res.success) {
+        navigate(res.targetPath || '/dashboard', { replace: true });
+      } else {
+        navigate(`/login?sso_error=${encodeURIComponent(res.message || 'Vaave SSO authentication failed.')}`, {
+          replace: true
+        });
+      }
+    });
+  }, [ssoToken, loginWithSSOToken, navigate]);
+
+  if (ssoToken) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] flex flex-col items-center justify-center px-4 text-slate-900 dark:text-slate-100">
+        <div className="w-full max-w-sm bg-white dark:bg-[#151D2F] p-8 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-lg text-center">
+          <div className="w-10 h-10 mx-auto mb-4 rounded-full border-4 border-[#7C3AED]/20 border-t-[#7C3AED] animate-spin" />
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            Signing in via NEC Alumni SSO
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+            Verifying your institutional role and loading your dashboard...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Routes>
       <Route path="/" element={<RootRedirect />} />

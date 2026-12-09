@@ -2,9 +2,16 @@ const jwt = require('jsonwebtoken');
 const { decryptSSOToken, buildSSORedirectURL } = require('vaave-sso-sdk');
 const User = require('../../models/User');
 
+const getFrontendBaseUrl = () => {
+  return (process.env.FRONTEND_URL || 'https://necalumni.nec.edu.in/database-management').replace(/\/+$/, '');
+};
+
 const getFrontendLoginUrl = () => {
-  const base = (process.env.FRONTEND_URL || 'https://necalumni.nec.edu.in/database-management').replace(/\/+$/, '');
-  return `${base}/login`;
+  return `${getFrontendBaseUrl()}/login`;
+};
+
+const getFrontendDashboardUrl = () => {
+  return `${getFrontendBaseUrl()}/dashboard`;
 };
 
 const redirectWithError = (res, message) => {
@@ -40,52 +47,88 @@ exports.getSSORedirectLink = (req, res) => {
  */
 exports.handleAlumniSSO = async (req, res) => {
   if (req.query.error) {
+    console.warn('[Vaave SSO] Provider returned error:', req.query.error);
     return redirectWithError(res, `SSO provider error: ${req.query.error}`);
   }
 
-  const token = req.query.token;
+  const token = req.query.token || req.query.sso_token;
   if (!token) {
     return res.status(400).json({ success: false, error: 'Token is required' });
   }
 
-  const ssoSecret = process.env.VAAVE_SEED || process.env.SEED;
-  if (!ssoSecret) {
-    console.error('SSO configuration error: SEED / VAAVE_SEED is missing in environment');
-    return redirectWithError(res, 'SSO configuration error on server. Please contact Admin.');
+  const ssoSecret = (process.env.VAAVE_SEED || process.env.SEED || '').trim();
+  if (!ssoSecret || ssoSecret === 'your_vaave_base64_secret_here') {
+    console.error('[Vaave SSO] Configuration error: valid Base64 SEED / VAAVE_SEED is missing in environment');
+    return redirectWithError(
+      res,
+      'Vaave SSO secret key (SEED) is not configured on server. Please set the Vaave Base64 SEED in backend/.env.'
+    );
   }
 
   let email;
   let ssoName;
   try {
-    const decoded = decodeURIComponent(String(token));
-    const decrypted = await decryptSSOToken(decoded, ssoSecret);
+    const rawToken = String(token);
+    let decoded = rawToken;
+    if (rawToken.includes('%')) {
+      try {
+        decoded = decodeURIComponent(rawToken);
+      } catch (_) {
+        decoded = rawToken;
+      }
+    }
 
-    if (!decrypted || decrypted.success === false || !decrypted.details?.email) {
+    const decrypted = await decryptSSOToken(decoded, ssoSecret);
+    console.log('[Vaave SSO] Decrypted payload status:', {
+      success: decrypted?.success,
+      detailKeys: decrypted?.details ? Object.keys(decrypted.details) : []
+    });
+
+    const extractedEmail =
+      decrypted?.details?.email ||
+      decrypted?.details?.user?.email ||
+      decrypted?.details?.email_id ||
+      decrypted?.details?.user_email;
+
+    if (!decrypted || decrypted.success === false || !extractedEmail) {
+      console.warn('[Vaave SSO] Decrypt failed or email missing:', decrypted?.message);
       return redirectWithError(res, decrypted?.message || 'Invalid or expired SSO token. Please try again.');
     }
 
-    email = String(decrypted.details.email).toLowerCase().trim();
-    ssoName = decrypted.details.name ? String(decrypted.details.name).trim() : '';
+    email = String(extractedEmail).toLowerCase().trim();
+    ssoName = String(
+      decrypted?.details?.name ||
+      decrypted?.details?.user?.name ||
+      decrypted?.details?.full_name ||
+      ''
+    ).trim();
+    console.log('[Vaave SSO] Fetched verified email from Vaave:', email);
   } catch (err) {
-    console.error('SSO Token decrypt error:', err);
+    console.error('[Vaave SSO] Token decrypt error:', err);
     return redirectWithError(res, 'Invalid or expired SSO token. Please try again.');
   }
 
   try {
-    const user = await User.findOne({ email });
+    const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const user =
+      (await User.findOne({ email })) ||
+      (await User.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } }));
 
     if (!user) {
+      console.warn('[Vaave SSO] Email not registered in MongoDB:', email);
       return redirectWithError(
         res,
-        'Access restricted. Your email is not registered in the institutional system registry. Contact Admin.'
+        `Access restricted. Vaave email (${email}) is not registered in the institutional system registry. Contact Admin.`
       );
     }
 
     if (!user.isActive) {
+      console.warn('[Vaave SSO] Deactivated account blocked:', email);
       return redirectWithError(res, 'Your account is deactivated. Contact Admin.');
     }
 
     if (user.registrationStatus === 'REJECTED') {
+      console.warn('[Vaave SSO] Rejected account blocked:', email);
       return redirectWithError(res, 'Your registration request was rejected. Please contact the Admin.');
     }
 
@@ -111,9 +154,10 @@ exports.handleAlumniSSO = async (req, res) => {
       { expiresIn: '7d' }
     );
 
-    return res.redirect(302, `${getFrontendLoginUrl()}?sso_token=${encodeURIComponent(appToken)}`);
+    console.log(`[Vaave SSO] Authenticated ${user.email} (${user.role}) -> redirecting to /dashboard`);
+    return res.redirect(302, `${getFrontendDashboardUrl()}?sso_token=${encodeURIComponent(appToken)}`);
   } catch (err) {
-    console.error('SSO user lookup error:', err);
+    console.error('[Vaave SSO] User lookup error:', err);
     return redirectWithError(res, 'Server error during SSO authentication.');
   }
 };
