@@ -21,6 +21,7 @@ const getAlumni = async (req, res) => {
     } = req.query;
 
     let query = {};
+    const andClauses = [];
 
     // RBAC Scope Boundaries
     if (req.user && req.user.role === 'STUDENT_COORDINATOR') {
@@ -40,12 +41,15 @@ const getAlumni = async (req, res) => {
       if (cleanStage.toUpperCase() === 'ESCALATED') {
         query.escalationLevel = { $in: ['LEVEL_2_STAFF', 'LEVEL_3_HOD', 'LEVEL_4_CHAMBER_HEAD'] };
       } else if (cleanStage === 'VERIFIED_BY_BACK_OFFICER' || cleanStage === 'VERIFIED_BY_HEAD') {
-        query.$or = [
-          { verificationStage: 'VERIFIED_BY_BACK_OFFICER' },
-          { verificationStage: 'VERIFIED_BY_HEAD' }
-        ];
+        andClauses.push({
+          $or: [
+            { verificationStage: 'VERIFIED_BY_BACK_OFFICER' },
+            { verificationStage: 'VERIFIED_BY_HEAD' }
+          ]
+        });
       } else {
-        query.verificationStage = { $regex: new RegExp(`^${cleanStage}$`, 'i') };
+        const escapedStage = cleanStage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        query.verificationStage = { $regex: new RegExp(`^${escapedStage}$`, 'i') };
       }
     }
 
@@ -53,27 +57,36 @@ const getAlumni = async (req, res) => {
       if (contactStatus === 'REACHED' || contactStatus === 'REACHED_COMPLETE') {
         query.contactStatus = { $regex: /^REACHED/i };
       } else if (contactStatus === 'NOT_REACHED') {
-        query.$or = [
-          { contactStatus: { $regex: /^(NOT_REACHED|NOT_ATTEMPTED|NOT_CONTACTED)$/i } },
-          { contactStatus: null },
-          { contactStatus: { $exists: false } }
-        ];
+        andClauses.push({
+          $or: [
+            { contactStatus: { $regex: /^(NOT_REACHED|NOT_ATTEMPTED|NOT_CONTACTED)$/i } },
+            { contactStatus: null },
+            { contactStatus: { $exists: false } }
+          ]
+        });
       } else {
-        query.contactStatus = { $regex: new RegExp(`^${contactStatus.trim()}$`, 'i') };
+        const escapedStatus = contactStatus.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        query.contactStatus = { $regex: new RegExp(`^${escapedStatus}$`, 'i') };
       }
     }
 
     if (escalationLevel) query.escalationLevel = String(escalationLevel).trim();
 
     if (search && String(search).trim() !== '') {
-      const cleanSearch = String(search).trim();
-      query.$or = [
-        { name: { $regex: cleanSearch, $options: 'i' } },
-        { email: { $regex: cleanSearch, $options: 'i' } },
-        { mobile: { $regex: cleanSearch, $options: 'i' } },
-        { regNo: { $regex: cleanSearch, $options: 'i' } },
-        { 'professional.company': { $regex: cleanSearch, $options: 'i' } }
-      ];
+      const cleanSearch = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      andClauses.push({
+        $or: [
+          { name: { $regex: cleanSearch, $options: 'i' } },
+          { email: { $regex: cleanSearch, $options: 'i' } },
+          { mobile: { $regex: cleanSearch, $options: 'i' } },
+          { regNo: { $regex: cleanSearch, $options: 'i' } },
+          { 'professional.company': { $regex: cleanSearch, $options: 'i' } }
+        ]
+      });
+    }
+
+    if (andClauses.length > 0) {
+      query.$and = andClauses;
     }
 
     const pageNum = Math.max(1, Number(page) || 1);
@@ -180,18 +193,22 @@ const updateData = async (req, res) => {
     }
 
     const { 
-      name, 
+      name,
+      salutation,
       gender,
-      mobile, 
+      mobile,
+      mobile_phone_no,
       dob,
-      email, 
+      email,
+      email_id,
       label,
       regNo,
       batch,
       graduationYear,
       department,
       degree,
-      currentLocation, 
+      currentLocation,
+      current_location,
       homeTown,
       areaInCityTownLocation,
       chapter,
@@ -201,15 +218,21 @@ const updateData = async (req, res) => {
       startYear,
       endYear,
       company, 
-      position, 
+      position,
+      designation,
       workExperienceYears,
       experienceYears, 
       skills,
       rolesPlayed,
       industriesWorkedIn,
       higherStudies,
+      higher_studies,
       linkedin,
+      linkedin_url,
       facebook,
+      professional,
+      socials,
+      contributions,
       wouldYouLikeToMentor,
       wouldYouLikeToBeAVolunteer,
       contributeToScholarships,
@@ -222,114 +245,165 @@ const updateData = async (req, res) => {
       submitForVerification
     } = req.body;
 
+    const profObj = professional && typeof professional === 'object' ? professional : {};
+    const socObj = socials && typeof socials === 'object' ? socials : {};
+    const contribObj = contributions && typeof contributions === 'object' ? contributions : {};
+
+    const resolvedMobile = mobile !== undefined ? mobile : mobile_phone_no;
+    const resolvedEmail = email !== undefined ? email : email_id;
+    const resolvedCurrentLocation = currentLocation !== undefined ? currentLocation : current_location;
+    const resolvedHigherStudies = higherStudies !== undefined ? higherStudies : higher_studies;
+    const resolvedCompany = company !== undefined ? company : profObj.company;
+    const resolvedPosition = position !== undefined ? position : (designation !== undefined ? designation : profObj.position);
+    const resolvedExp = workExperienceYears !== undefined ? workExperienceYears : (experienceYears !== undefined ? experienceYears : profObj.experienceYears);
+    const resolvedSkills = skills !== undefined ? skills : profObj.skills;
+    const resolvedRolesPlayed = rolesPlayed !== undefined ? rolesPlayed : profObj.rolesPlayed;
+    const resolvedIndustries = industriesWorkedIn !== undefined ? industriesWorkedIn : profObj.industriesWorkedIn;
+    const resolvedLinkedin = linkedin !== undefined ? linkedin : (linkedin_url !== undefined ? linkedin_url : socObj.linkedin);
+    const resolvedFacebook = facebook !== undefined ? facebook : socObj.facebook;
+
+    const cleanOpt = (val) => {
+      if (val === undefined || val === null) return null;
+      const trimmed = String(val).trim();
+      return trimmed.length > 0 ? trimmed : null;
+    };
+
+    const cleanOptNum = (val) => {
+      if (val === undefined || val === null || val === '') return null;
+      const num = Number(val);
+      return Number.isFinite(num) && num >= 0 ? num : null;
+    };
+
     // Snapshot original data prior to student modifications if not already captured
     if (!alumni.originalData) {
       alumni.originalData = {
-        name: alumni.name || '',
-        gender: alumni.gender || '',
-        mobile: alumni.mobile || '',
+        name: alumni.name ?? null,
+        salutation: alumni.salutation ?? null,
+        gender: alumni.gender ?? null,
+        mobile: alumni.mobile ?? null,
         dob: alumni.dob || null,
-        email: alumni.email || '',
-        label: alumni.label || '',
-        currentLocation: alumni.currentLocation || '',
-        homeTown: alumni.homeTown || '',
-        areaInCityTownLocation: alumni.areaInCityTownLocation || '',
-        chapter: alumni.chapter || '',
+        email: alumni.email ?? null,
+        label: alumni.label ?? null,
+        regNo: alumni.regNo ?? null,
+        currentLocation: alumni.currentLocation ?? null,
+        homeTown: alumni.homeTown ?? null,
+        areaInCityTownLocation: alumni.areaInCityTownLocation ?? null,
+        chapter: alumni.chapter ?? null,
         address: alumni.address ? {
-          correspondenceAddress: alumni.address.correspondenceAddress || '',
-          city: alumni.address.city || '',
-          state: alumni.address.state || '',
-          country: alumni.address.country || '',
-          pincode: alumni.address.pincode || ''
+          correspondenceAddress: alumni.address.correspondenceAddress ?? null,
+          city: alumni.address.city ?? null,
+          state: alumni.address.state ?? null,
+          country: alumni.address.country ?? null,
+          pincode: alumni.address.pincode ?? null
         } : {},
-        batch: alumni.batch || '',
-        graduationYear: alumni.graduationYear || '',
-        department: alumni.department || '',
-        degree: alumni.degree || '',
-        educationalCourse: alumni.educationalCourse || '',
-        educationalInstitute: alumni.educationalInstitute || '',
-        startYear: alumni.startYear || '',
-        endYear: alumni.endYear || '',
+        batch: alumni.batch ?? null,
+        graduationYear: alumni.graduationYear ?? null,
+        department: alumni.department ?? null,
+        degree: alumni.degree ?? null,
+        educationalCourse: alumni.educationalCourse ?? null,
+        educationalInstitute: alumni.educationalInstitute ?? null,
+        startYear: alumni.startYear ?? null,
+        endYear: alumni.endYear ?? null,
+        higherStudies: alumni.higherStudies ?? null,
         professional: alumni.professional ? {
-          company: alumni.professional.company || '',
-          position: alumni.professional.position || '',
-          experienceYears: alumni.professional.experienceYears || 0,
-          skills: [...(alumni.professional.skills || [])],
-          rolesPlayed: alumni.professional.rolesPlayed || '',
-          industriesWorkedIn: alumni.professional.industriesWorkedIn || ''
+          company: alumni.professional.company ?? null,
+          position: alumni.professional.position ?? null,
+          experienceYears: alumni.professional.experienceYears ?? null,
+          skills: Array.isArray(alumni.professional.skills) ? [...alumni.professional.skills] : null,
+          rolesPlayed: alumni.professional.rolesPlayed ?? null,
+          industriesWorkedIn: alumni.professional.industriesWorkedIn ?? null
         } : {},
         socials: alumni.socials ? {
-          linkedin: alumni.socials.linkedin || '',
-          facebook: alumni.socials.facebook || ''
+          linkedin: alumni.socials.linkedin ?? null,
+          facebook: alumni.socials.facebook ?? null
         } : {},
         contributions: alumni.contributions ? {
-          mentorStudents: Boolean(alumni.contributions.mentorStudents),
-          webinarSpeaker: Boolean(alumni.contributions.webinarSpeaker),
-          scholarships: Boolean(alumni.contributions.scholarships)
+          mentorStudents: alumni.contributions.mentorStudents ?? null,
+          webinarSpeaker: alumni.contributions.webinarSpeaker ?? null,
+          scholarships: alumni.contributions.scholarships ?? null
         } : {}
       };
     }
 
     // 1. Personal Information
-    if (name !== undefined) alumni.name = name;
-    if (gender !== undefined) alumni.gender = gender;
-    if (mobile !== undefined) alumni.mobile = mobile;
-    if (dob !== undefined) alumni.dob = dob ? new Date(dob) : null;
-    if (email !== undefined) alumni.email = email;
-    if (label !== undefined) alumni.label = label;
+    if (name !== undefined && String(name).trim() !== '') alumni.name = String(name).trim();
+    if (salutation !== undefined) alumni.salutation = cleanOpt(salutation);
+    if (gender !== undefined) alumni.gender = cleanOpt(gender);
+    if (resolvedMobile !== undefined) alumni.mobile = cleanOpt(resolvedMobile);
+    if (dob !== undefined) {
+      const parsedDob = dob ? new Date(dob) : null;
+      alumni.dob = parsedDob && !isNaN(parsedDob.getTime()) ? parsedDob : null;
+    }
+    if (resolvedEmail !== undefined) {
+      const cEmail = cleanOpt(resolvedEmail);
+      alumni.email = cEmail ? cEmail.toLowerCase() : null;
+    }
+    if (label !== undefined) alumni.label = cleanOpt(label);
     alumni.profileUpdatedOn = new Date();
 
     // 2. Location & Address Details
-    if (currentLocation !== undefined) alumni.currentLocation = currentLocation;
-    if (homeTown !== undefined) alumni.homeTown = homeTown;
-    if (areaInCityTownLocation !== undefined) alumni.areaInCityTownLocation = areaInCityTownLocation;
-    if (chapter !== undefined) alumni.chapter = chapter;
+    if (resolvedCurrentLocation !== undefined) alumni.currentLocation = cleanOpt(resolvedCurrentLocation);
+    if (homeTown !== undefined) alumni.homeTown = cleanOpt(homeTown);
+    if (areaInCityTownLocation !== undefined) alumni.areaInCityTownLocation = cleanOpt(areaInCityTownLocation);
+    if (chapter !== undefined) alumni.chapter = cleanOpt(chapter);
 
     if (address && typeof address === 'object') {
       if (!alumni.address) alumni.address = {};
-      if (address.correspondenceAddress !== undefined) alumni.address.correspondenceAddress = address.correspondenceAddress;
-      if (address.city !== undefined) alumni.address.city = address.city;
-      if (address.state !== undefined) alumni.address.state = address.state;
-      if (address.country !== undefined) alumni.address.country = address.country;
-      if (address.pincode !== undefined) alumni.address.pincode = address.pincode;
+      if (address.correspondenceAddress !== undefined) alumni.address.correspondenceAddress = cleanOpt(address.correspondenceAddress);
+      if (address.city !== undefined) alumni.address.city = cleanOpt(address.city);
+      if (address.state !== undefined) alumni.address.state = cleanOpt(address.state);
+      if (address.country !== undefined) alumni.address.country = cleanOpt(address.country);
+      if (address.pincode !== undefined) alumni.address.pincode = cleanOpt(address.pincode);
     }
 
     // 3. Academic Background
-    if (batch !== undefined) alumni.batch = batch;
-    if (graduationYear !== undefined) alumni.graduationYear = graduationYear;
-    if (department !== undefined) alumni.department = department;
-    if (degree !== undefined) alumni.degree = degree;
-    if (educationalCourse !== undefined) alumni.educationalCourse = educationalCourse;
-    if (educationalInstitute !== undefined) alumni.educationalInstitute = educationalInstitute;
-    if (startYear !== undefined) alumni.startYear = startYear;
-    if (endYear !== undefined) alumni.endYear = endYear;
+    if (regNo !== undefined) alumni.regNo = cleanOpt(regNo);
+    if (batch !== undefined) alumni.batch = cleanOpt(batch);
+    if (graduationYear !== undefined) alumni.graduationYear = cleanOpt(graduationYear);
+    if (department !== undefined) alumni.department = cleanOpt(department);
+    if (degree !== undefined) alumni.degree = cleanOpt(degree);
+    if (educationalCourse !== undefined) alumni.educationalCourse = cleanOpt(educationalCourse);
+    if (educationalInstitute !== undefined) alumni.educationalInstitute = cleanOpt(educationalInstitute);
+    if (startYear !== undefined) alumni.startYear = cleanOpt(startYear);
+    if (endYear !== undefined) alumni.endYear = cleanOpt(endYear);
+    if (resolvedHigherStudies !== undefined) alumni.higherStudies = cleanOpt(resolvedHigherStudies);
 
     // 4. Professional Details & Experience
     if (!alumni.professional) alumni.professional = {};
-    if (company !== undefined) alumni.professional.company = company;
-    if (position !== undefined) alumni.professional.position = position;
-    
-    const exp = workExperienceYears !== undefined ? workExperienceYears : experienceYears;
-    if (exp !== undefined) alumni.professional.experienceYears = Number(exp) || 0;
-    
-    if (skills !== undefined) alumni.professional.skills = Array.isArray(skills) ? skills : (typeof skills === 'string' ? skills.split(',').map(s => s.trim()).filter(Boolean) : []);
-    if (rolesPlayed !== undefined) alumni.professional.rolesPlayed = rolesPlayed;
-    if (industriesWorkedIn !== undefined) alumni.professional.industriesWorkedIn = industriesWorkedIn;
+    if (resolvedCompany !== undefined) alumni.professional.company = cleanOpt(resolvedCompany);
+    if (resolvedPosition !== undefined) alumni.professional.position = cleanOpt(resolvedPosition);
+
+    if (resolvedExp !== undefined) alumni.professional.experienceYears = cleanOptNum(resolvedExp);
+
+    if (resolvedSkills !== undefined) {
+      const nextSkills = Array.isArray(resolvedSkills)
+        ? resolvedSkills.map(s => String(s).trim()).filter(Boolean)
+        : (typeof resolvedSkills === 'string' ? resolvedSkills.split(',').map(s => s.trim()).filter(Boolean) : []);
+      alumni.professional.skills = nextSkills.length > 0 ? nextSkills : null;
+    }
+    if (resolvedRolesPlayed !== undefined) alumni.professional.rolesPlayed = cleanOpt(resolvedRolesPlayed);
+    if (resolvedIndustries !== undefined) alumni.professional.industriesWorkedIn = cleanOpt(resolvedIndustries);
 
     if (!alumni.socials) alumni.socials = {};
-    if (linkedin !== undefined) alumni.socials.linkedin = linkedin;
-    if (facebook !== undefined) alumni.socials.facebook = facebook;
+    if (resolvedLinkedin !== undefined) alumni.socials.linkedin = cleanOpt(resolvedLinkedin);
+    if (resolvedFacebook !== undefined) alumni.socials.facebook = cleanOpt(resolvedFacebook);
 
     // 5. Engagement & Contribution Preferences
     if (!alumni.contributions) alumni.contributions = {};
-    const mentor = wouldYouLikeToMentor !== undefined ? wouldYouLikeToMentor : mentorStudents;
-    if (mentor !== undefined) alumni.contributions.mentorStudents = Boolean(mentor);
+    const mentor = wouldYouLikeToMentor !== undefined
+      ? wouldYouLikeToMentor
+      : (mentorStudents !== undefined ? mentorStudents : contribObj.mentorStudents);
+    if (mentor !== undefined) alumni.contributions.mentorStudents = mentor === null ? null : Boolean(mentor);
 
-    const volunteer = wouldYouLikeToBeAVolunteer !== undefined ? wouldYouLikeToBeAVolunteer : webinarSpeaker;
-    if (volunteer !== undefined) alumni.contributions.webinarSpeaker = Boolean(volunteer);
+    const volunteer = wouldYouLikeToBeAVolunteer !== undefined
+      ? wouldYouLikeToBeAVolunteer
+      : (webinarSpeaker !== undefined ? webinarSpeaker : contribObj.webinarSpeaker);
+    if (volunteer !== undefined) alumni.contributions.webinarSpeaker = volunteer === null ? null : Boolean(volunteer);
 
-    const schol = contributeToScholarships !== undefined ? contributeToScholarships : scholarships;
-    if (schol !== undefined) alumni.contributions.scholarships = Boolean(schol);
+    const schol = contributeToScholarships !== undefined
+      ? contributeToScholarships
+      : (scholarships !== undefined ? scholarships : contribObj.scholarships);
+    if (schol !== undefined) alumni.contributions.scholarships = schol === null ? null : Boolean(schol);
 
     // Workflow Audit Metadata
     if (contactStatus) alumni.contactStatus = contactStatus;

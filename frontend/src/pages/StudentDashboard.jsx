@@ -31,17 +31,20 @@ const StudentDashboard = () => {
   const [selectedCallAlumni, setSelectedCallAlumni] = useState(null);
   const [selectedVerificationId, setSelectedVerificationId] = useState(null);
   const [selectedRemarksAlumni, setSelectedRemarksAlumni] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
 
   const fetchAssignedAlumni = async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const response = await api.get('/alumni', {
-        params: { search }
+        params: { search, limit: 500 }
       });
       setAlumniList(response.data.data || []);
       setLoading(false);
     } catch (error) {
       console.error('Error fetching assigned alumni:', error);
+      setErrorMsg(error.response?.data?.message || 'Failed to load assigned alumni records.');
       setLoading(false);
     }
   };
@@ -113,6 +116,9 @@ const StudentDashboard = () => {
           color="emerald"
         />
       </div>
+
+      {/* Fetch Error Banner */}
+      <AlertBanner type="error" message={errorMsg} onClose={() => setErrorMsg(null)} />
 
       {/* Rejection Alert when Back Officer rejected a submission */}
       {rejectedRecords.length > 0 && (

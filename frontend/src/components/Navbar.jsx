@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth, getRoleDashboard } from '../context/AuthContext';
 import { ThemeToggle } from '../context/ThemeContext';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { LogOut, Shield, Building2, BarChart3, GraduationCap, LayoutDashboard } from 'lucide-react';
 
 const roleColorMap = {
@@ -24,13 +24,11 @@ const roleLabelMap = {
 
 const Navbar = () => {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [logoError, setLogoError] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    await logout();
   };
 
   if (!user) return null;

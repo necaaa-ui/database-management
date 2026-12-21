@@ -16,6 +16,8 @@ const normalizeHeader = (header) => {
  */
 const HEADER_ALIASES = {
   name: ['name', 'alumniname', 'fullname', 'studentname', 'candidatename', 'membername'],
+  salutation: ['salutation', 'title', 'prefix'],
+  regNo: ['regno', 'registerno', 'registernumber', 'rollno', 'rollnumber', 'usn'],
   mobile: [
     'phone', 'phoneno', 'phonenumber', 'mobile', 'mobileno', 'mobilenumber',
     'mobilephoneno', 'contact', 'contactno', 'contactnumber', 'whatsapp', 'whatsappno'
@@ -25,10 +27,11 @@ const HEADER_ALIASES = {
     'batch', 'year', 'passoutyear', 'yearofpassing', 'graduationyear',
     'passedout', 'endyear', 'passingyear', 'batchyear'
   ],
-  department: ['department', 'dept', 'branch', 'course', 'stream', 'degree', 'educationalcourse'],
+  department: ['department', 'dept', 'branch', 'stream'],
   company: ['company', 'organization', 'organisation', 'employer', 'workplace', 'currentcompany', 'companyname'],
   designation: ['designation', 'role', 'jobtitle', 'position', 'currentposition'],
   currentLocation: ['location', 'city', 'currentlocation', 'address', 'place', 'currentcity'],
+  higherStudies: ['higherstudies', 'postgraduation', 'pg', 'masters', 'highereducation'],
 
   // Optional extended CRM columns
   gender: ['gender', 'sex'],
@@ -50,11 +53,13 @@ const HEADER_ALIASES = {
   professionalSkills: ['professionalskills', 'skills'],
   industriesWorkedIn: ['industriesworkedin', 'industry'],
   rolesPlayed: ['rolesplayed'],
-  linkedinLink: ['linkedinlink', 'linkedinurl', 'linkedin'],
+  linkedinLink: ['linkedinlink', 'linkedinurl', 'linkedinprofile', 'linkedin'],
   facebookLink: ['facebooklink', 'facebookurl', 'facebook'],
-  mentor: ['wouldyouliketomentorstudents', 'wouldyouliketomentor', 'mentor'],
-  volunteer: ['wouldyouliketobeavolunteerspeaker', 'wouldyouliketobeavolunteer', 'volunteer'],
-  scholarships: ['doyouwanttocontributetoscholarshipsforstudents', 'contributetoscholarships', 'scholarships']
+  mentor: ['wouldyouliketomentorthestudent', 'wouldyouliketomentorstudents', 'wouldyouliketomentor', 'mentor'],
+  volunteer: ['wouldyouliketobeawebinarspeaker', 'wouldyouliketobeavolunteerspeaker', 'wouldyouliketobeavolunteer', 'volunteer'],
+  scholarships: ['doyouwanttocontributetoscholarshipsforstudents', 'contributetoscholarships', 'scholarships'],
+  contactStatus: ['dataverification', 'verificationstatus', 'contactstatus'],
+  remarks: ['remarks', 'notes']
 };
 
 const CORE_DETECTION_FIELDS = [
@@ -91,47 +96,122 @@ const cellToCleanString = (val, { integerNumeric = false } = {}) => {
   return String(val).trim();
 };
 
-// Excel Serial Date Converter
+// Excel Serial Date Converter (exact calendar date stored at UTC midnight to avoid TZ shift)
 const parseExcelDate = (excelDate) => {
-  if (!excelDate) return null;
-  if (excelDate instanceof Date) return isNaN(excelDate.getTime()) ? null : excelDate;
+  if (excelDate === undefined || excelDate === null || excelDate === '') return null;
+  if (excelDate instanceof Date) {
+    if (isNaN(excelDate.getTime())) return null;
+    return new Date(Date.UTC(excelDate.getFullYear(), excelDate.getMonth(), excelDate.getDate()));
+  }
   if (typeof excelDate === 'number' || (typeof excelDate === 'string' && excelDate.trim() !== '' && !isNaN(Number(excelDate)))) {
     const num = Number(excelDate);
-    if (num > 10000 && num < 60000) {
-      const date = new Date(Math.round((num - 25569) * 86400 * 1000));
-      return isNaN(date.getTime()) ? null : date;
+    if (num > 1000 && num < 100000 && XLSX.SSF && typeof XLSX.SSF.parse_date_code === 'function') {
+      const parsedCode = XLSX.SSF.parse_date_code(num);
+      if (parsedCode && parsedCode.y && parsedCode.m && parsedCode.d) {
+        return new Date(Date.UTC(parsedCode.y, parsedCode.m - 1, parsedCode.d));
+      }
     }
   }
-  const parsed = new Date(excelDate);
-  return isNaN(parsed.getTime()) ? null : parsed;
+  const str = String(excelDate).trim();
+  if (!str || PLACEHOLDER_TOKENS.has(str.toLowerCase())) return null;
+  const dmyMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmyMatch) {
+    const d = Number(dmyMatch[1]);
+    const m = Number(dmyMatch[2]);
+    const y = Number(dmyMatch[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+  }
+  const parsed = new Date(str);
+  return isNaN(parsed.getTime()) ? null : new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()));
 };
 
-// Clean Mobile Number String (returns '' when missing; never returns fake '0000000000')
-const sanitizeMobile = (rawMobile) => {
-  const str = cellToCleanString(rawMobile, { integerNumeric: true });
-  if (!str) return '';
+const emptyToNull = (val) => {
+  if (val === undefined || val === null) return null;
+  const str = String(val).trim();
+  if (!str || PLACEHOLDER_TOKENS.has(str.toLowerCase())) return null;
+  return str;
+};
 
-  let cleaned = str
-    .replace(/^#\s*/, '')
-    .replace(/^\+91[\s\-]?/, '')
-    .replace(/\.0+$/, '')
-    .replace(/[\s\-\(\)]/g, '');
+const normalizeGender = (rawGender) => {
+  const cleaned = emptyToNull(rawGender);
+  if (!cleaned) return null;
+  const lower = cleaned.toLowerCase();
+  if (lower === 'm' || lower === 'male') return 'Male';
+  if (lower === 'f' || lower === 'female') return 'Female';
+  if (lower === 'other' || lower === 'others' || lower === 'o') return 'Other';
+  return null;
+};
 
-  if (cleaned.length === 12 && cleaned.startsWith('91')) {
-    cleaned = cleaned.substring(2);
+const parseExperienceYears = (rawVal) => {
+  const cleaned = emptyToNull(rawVal);
+  if (!cleaned) return null;
+  if (!isNaN(Number(cleaned))) {
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : null;
   }
+  const lower = cleaned.toLowerCase();
+  const monthsMatch = lower.match(/^(\d+(?:\.\d+)?)\s*months?$/);
+  if (monthsMatch) {
+    return Number((Number(monthsMatch[1]) / 12).toFixed(2));
+  }
+  const yearsMatch = lower.match(/^(\d+(?:\.\d+)?)\s*years?$/);
+  if (yearsMatch) {
+    return Number(yearsMatch[1]);
+  }
+  return null;
+};
 
-  if (!cleaned || /^0+$/.test(cleaned)) {
-    return '';
+const normalizeContactStatus = (rawStatus) => {
+  const cleaned = emptyToNull(rawStatus);
+  if (!cleaned) return null;
+  const norm = cleaned.toLowerCase().replace(/[^a-z]/g, '');
+  if (norm.includes('reachedcomplete') || norm === 'completed') return 'REACHED_COMPLETE';
+  if (norm.includes('notreached')) return 'NOT_REACHED';
+  if (norm.includes('reachedincomplete')) return 'REACHED_INCOMPLETE';
+  if (norm.includes('notattempted')) return 'NOT_ATTEMPTED';
+  return null;
+};
+
+const PLACEHOLDER_TOKENS = new Set(['-', '--', 'n/a', 'na', 'null', 'undefined', 'none', 'nil']);
+
+const normalizeEmail = (val) => {
+  if (!val) return null;
+  const cleaned = cellToCleanString(val).toLowerCase();
+  if (!cleaned || PLACEHOLDER_TOKENS.has(cleaned) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    return null;
   }
   return cleaned;
 };
 
-// Convert string truthy values ("Yes", "Y", "True", "1") to Boolean
+const normalizePhone = (val) => {
+  if (val === undefined || val === null) return null;
+  const raw = cellToCleanString(val, { integerNumeric: true });
+  if (!raw || PLACEHOLDER_TOKENS.has(raw.toLowerCase())) return null;
+  let digits = raw.replace(/\.0+$/, '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  }
+  if (digits.length < 7 || /^0+$/.test(digits)) {
+    return null;
+  }
+  return digits;
+};
+
+// Clean Mobile Number String (returns '' when missing/placeholder; never returns fake '0000000000')
+const sanitizeMobile = (rawMobile) => {
+  return normalizePhone(rawMobile) || '';
+};
+
+// Convert string truthy/falsy values ("Yes", "No", "True", "1") to Boolean, or null when absent
 const parseBoolean = (val) => {
-  if (!val) return false;
-  const str = String(val).trim().toLowerCase();
-  return str === 'yes' || str === 'y' || str === 'true' || str === '1';
+  const cleaned = emptyToNull(val);
+  if (!cleaned) return null;
+  const str = cleaned.toLowerCase();
+  if (str === 'yes' || str === 'y' || str === 'true' || str === '1') return true;
+  if (str === 'no' || str === 'n' || str === 'false' || str === '0') return false;
+  return null;
 };
 
 /**
@@ -218,10 +298,11 @@ const parseExcelBuffer = (buffer) => {
 
 // Advanced Multi-Sheet Master Sheet Parser with Fuzzy Header Mapping & Auto Header-Row Detection
 const parseMasterSheetAlumni = (buffer) => {
-  const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+  const workbook = XLSX.read(buffer, { type: 'buffer' });
   const sheetNames = workbook.SheetNames || [];
 
   const alumniSheetRegex = /(alumni|graduated|alumni_data|alumni_master|alumni_records|cse|it|ece|eee|mech|civil|aids)/i;
+  const summarySheetRegex = /^(to\s*print|print|summary|overview|report|dataset\s*info)$/i;
   const targetSheetName = sheetNames.find(s => alumniSheetRegex.test(s)) || sheetNames[0] || '';
 
   const parsedAlumni = [];
@@ -232,8 +313,8 @@ const parseMasterSheetAlumni = (buffer) => {
   let hasMappedName = false;
   let hasMappedContact = false;
 
-  // Detect headers on all sheets first so metadata-only sheets (e.g. "Dataset Info") are skipped
-  // when at least one real alumni sheet exists.
+  // Detect headers on all sheets first so metadata/summary/print sheets (e.g. "Dataset Info", "To Print", narrow "Sheet2")
+  // are skipped when at least one rich primary alumni sheet exists.
   const sheetMetaList = sheetNames.map((sName) => {
     const sheet = workbook.Sheets[sName];
     const detection = detectHeaderRow(sheet);
@@ -246,7 +327,17 @@ const parseMasterSheetAlumni = (buffer) => {
     (s) => s.detection.found && s.mappedFields.has('name') && (s.mappedFields.has('mobile') || s.mappedFields.has('email'))
   );
 
-  const sheetsToProcess = validSheets.length > 0 ? validSheets : sheetMetaList.filter((s) => s.detection.found);
+  const nonSummaryValidSheets = validSheets.filter((s) => !summarySheetRegex.test(s.sName.trim()));
+  const candidateSheets = nonSummaryValidSheets.length > 0
+    ? nonSummaryValidSheets
+    : (validSheets.length > 0 ? validSheets : sheetMetaList.filter((s) => s.detection.found));
+
+  const maxMappedCols = candidateSheets.reduce((max, s) => Math.max(max, s.mappedFields.size), 0);
+  const filteredRichSheets = maxMappedCols >= 10
+    ? candidateSheets.filter((s) => s.mappedFields.size > 5)
+    : candidateSheets;
+
+  const sheetsToProcess = filteredRichSheets.length > 0 ? filteredRichSheets : candidateSheets;
 
   for (const { sName, sheet, detection, mappedFields } of sheetsToProcess) {
     mappedSheets.push(sName);
@@ -258,10 +349,16 @@ const parseMasterSheetAlumni = (buffer) => {
       defval: ''
     });
 
-    totalRowsScanned += rows.length;
-
     rows.forEach((row, idx) => {
       const excelRowNumber = detection.headerRowIndex + 2 + idx;
+
+      // Skip completely blank trailing/empty rows before counting totalRowsScanned
+      const hasAnyCellContent = Object.values(row).some((v) => cellToCleanString(v) !== '');
+      if (!hasAnyCellContent) {
+        return;
+      }
+
+      totalRowsScanned++;
 
       // Build normalized key -> cell value map for this row (exact normalized key matching only)
       const normRowMap = new Map();
@@ -278,7 +375,8 @@ const parseMasterSheetAlumni = (buffer) => {
         for (const alias of aliases) {
           if (normRowMap.has(alias)) {
             const rawVal = normRowMap.get(alias);
-            if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
+            const cleanedVal = cellToCleanString(rawVal);
+            if (cleanedVal !== '' && !PLACEHOLDER_TOKENS.has(cleanedVal.toLowerCase())) {
               return rawVal;
             }
           }
@@ -286,112 +384,115 @@ const parseMasterSheetAlumni = (buffer) => {
         return '';
       };
 
-      const getField = (canonicalField, opts) => cellToCleanString(getRawField(canonicalField), opts);
+      const getField = (canonicalField, opts) => {
+        const val = cellToCleanString(getRawField(canonicalField), opts);
+        return PLACEHOLDER_TOKENS.has(val.toLowerCase()) ? '' : val;
+      };
 
       // 1. Core Identity Fields
       const name = getField('name');
+      const salutation = getField('salutation');
+      const regNo = getField('regNo');
       const rawMobile = getRawField('mobile');
-      const mobile = sanitizeMobile(rawMobile);
-      const email = getField('email').toLowerCase();
-
-      // Skip completely blank rows
-      if (!name && !email && !mobile && !cellToCleanString(rawMobile)) {
-        return;
-      }
+      const mobile = normalizePhone(rawMobile) || '';
+      const rawEmail = getField('email');
+      const email = normalizeEmail(rawEmail) || '';
 
       const isPlaceholderName = PLACEHOLDER_NAMES.has(name.toLowerCase());
       if (!name || isPlaceholderName) {
         invalidRows.push({
           row: excelRowNumber,
           sheet: sName,
-          name: name || '',
+          alumniName: name || 'Unknown',
+          name: name || 'Unknown',
           email,
           reason: isPlaceholderName
             ? `Placeholder name value "${name}" is not allowed`
-            : 'Missing required column value: Name'
+            : (!email && !mobile ? 'Missing name, email, and phone number' : 'Missing required column value: Name')
         });
         return;
       }
 
-      if (!email && !mobile) {
+      if (rawEmail && !email) {
         invalidRows.push({
           row: excelRowNumber,
           sheet: sName,
+          alumniName: name,
           name,
-          reason: 'Missing contact identifier (requires at least a valid Email or Mobile/Phone number)'
+          email: rawEmail,
+          reason: `Invalid email format: "${rawEmail}"`
         });
         return;
       }
 
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        invalidRows.push({
-          row: excelRowNumber,
-          sheet: sName,
-          name,
-          email,
-          reason: `Invalid email format: "${email}"`
-        });
-        return;
-      }
-
-      // 2. Personal & Location Fields
-      const rawGender = getField('gender');
-      const gender = ['Male', 'Female'].includes(rawGender) ? rawGender : (rawGender ? 'Other' : '');
+      // 2. Personal & Location Fields (missing values stored strictly as null)
+      const salutationVal = emptyToNull(salutation);
+      const regNoVal = emptyToNull(regNo);
+      const gender = normalizeGender(getField('gender'));
       const dobRaw = getRawField('dob');
-      const label = getField('label');
+      const label = emptyToNull(getField('label'));
       const profileUpdatedOnRaw = getRawField('profileUpdatedOn');
 
-      const currentLocation = getField('currentLocation');
-      const homeTown = getField('homeTown');
-      const correspondenceAddress = getField('correspondenceAddress');
-      const correspondenceCity = getField('correspondenceCity');
-      const correspondenceState = getField('correspondenceState');
-      const correspondenceCountry = getField('correspondenceCountry');
-      const correspondencePincode = getField('correspondencePincode', { integerNumeric: true });
-      const areaInCityTownLocation = getField('areaInCityTownLocation');
-      const chapter = getField('chapter');
+      const currentLocation = emptyToNull(getField('currentLocation'));
+      const homeTown = emptyToNull(getField('homeTown'));
+      const correspondenceAddress = emptyToNull(getField('correspondenceAddress'));
+      const correspondenceCity = emptyToNull(getField('correspondenceCity'));
+      const correspondenceState = emptyToNull(getField('correspondenceState'));
+      const correspondenceCountry = emptyToNull(getField('correspondenceCountry'));
+      const correspondencePincode = emptyToNull(getField('correspondencePincode', { integerNumeric: true }));
+      const areaInCityTownLocation = emptyToNull(getField('areaInCityTownLocation'));
+      const chapter = emptyToNull(getField('chapter'));
 
-      // 3. Academic Background (no fake '2024' or 'CSE' fallback when absent)
-      const educationalCourse = getField('educationalCourse');
-      const educationalInstitute = getField('educationalInstitute');
-      const startYear = getField('startYear', { integerNumeric: true });
-      let batch = getField('batch', { integerNumeric: true });
+      // 3. Academic Background (null when absent; infer batch/dept from label/course/sheet only when unambiguous)
+      const educationalCourse = emptyToNull(getField('educationalCourse'));
+      const educationalInstitute = emptyToNull(getField('educationalInstitute'));
+      const higherStudies = emptyToNull(getField('higherStudies'));
+      const startYear = emptyToNull(getField('startYear', { integerNumeric: true }));
+      let batch = emptyToNull(getField('batch', { integerNumeric: true }));
 
       if (!batch) {
-        const yearMatch = `${label} ${sName}`.match(/(19\d\d|20\d\d)/);
+        const yearMatch = `${label || ''} ${sName}`.match(/(19\d\d|20\d\d)/);
         if (yearMatch) batch = yearMatch[1];
       }
 
-      let department = getField('department');
+      let department = emptyToNull(getField('department'));
       if (!department) {
-        const deptMatch = `${label} ${sName}`.match(/\b(CSE|IT|ECE|EEE|MECH|CIVIL|AIDS)\b/i);
+        const deptMatch = `${label || ''} ${educationalCourse || ''} ${sName}`.match(/\b(CSE|IT|ECE|EEE|MECH|CIVIL|AIDS)\b/i);
         if (deptMatch) department = deptMatch[1].toUpperCase();
       }
 
       // 4. Professional Details & Experience
-      const company = getField('company');
-      const position = getField('designation');
-      const workExperienceYears = Number(getField('workExperienceYears')) || 0;
-      const professionalSkillsRaw = getField('professionalSkills');
-      const industriesWorkedIn = getField('industriesWorkedIn');
-      const rolesPlayed = getField('rolesPlayed');
-      const linkedinLink = getField('linkedinLink');
-      const facebookLink = getField('facebookLink');
+      const company = emptyToNull(getField('company'));
+      const position = emptyToNull(getField('designation'));
+      const workExperienceYears = parseExperienceYears(getRawField('workExperienceYears'));
+      const professionalSkillsRaw = emptyToNull(getField('professionalSkills'));
+      const industriesWorkedIn = emptyToNull(getField('industriesWorkedIn'));
+      const rolesPlayed = emptyToNull(getField('rolesPlayed'));
+      const linkedinLink = emptyToNull(getField('linkedinLink'));
+      const facebookLink = emptyToNull(getField('facebookLink'));
 
-      // 5. Engagement & Contribution Preferences
+      // 5. Engagement & Contribution Preferences + Optional Verification Status
       const mentorRaw = getRawField('mentor');
       const volunteerRaw = getRawField('volunteer');
       const scholarshipRaw = getRawField('scholarships');
+      const importedContactStatus = normalizeContactStatus(getRawField('contactStatus'));
+      const importedRemarks = emptyToNull(getField('remarks'));
 
-      parsedAlumni.push({
+      const parsedSkills = professionalSkillsRaw
+        ? professionalSkillsRaw.split(',').map(s => s.trim()).filter(Boolean)
+        : null;
+
+      const recordObj = {
         rowIndex: excelRowNumber,
         name,
+        salutation: salutationVal,
+        regNo: regNoVal,
         gender,
-        mobile,
+        mobile: mobile || null,
         dob: parseExcelDate(dobRaw),
-        email,
+        email: email || null,
         label,
-        profileUpdatedOn: parseExcelDate(profileUpdatedOnRaw) || new Date(),
+        profileUpdatedOn: parseExcelDate(profileUpdatedOnRaw),
 
         currentLocation,
         homeTown,
@@ -405,27 +506,28 @@ const parseMasterSheetAlumni = (buffer) => {
           pincode: correspondencePincode
         },
 
-        batch: batch ? String(batch) : '',
-        graduationYear: batch ? String(batch) : '',
-        department: department || '',
-        degree: educationalCourse || '',
+        batch: batch ? String(batch) : null,
+        graduationYear: batch ? String(batch) : null,
+        department,
+        degree: educationalCourse,
         educationalCourse,
         educationalInstitute,
         startYear,
-        endYear: batch ? String(batch) : '',
+        endYear: batch ? String(batch) : null,
+        higherStudies,
 
         professional: {
-          company: company || '',
-          position: position || '',
+          company,
+          position,
           experienceYears: workExperienceYears,
-          skills: professionalSkillsRaw ? professionalSkillsRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
-          rolesPlayed: rolesPlayed || position || '',
-          industriesWorkedIn: industriesWorkedIn || ''
+          skills: parsedSkills && parsedSkills.length > 0 ? parsedSkills : null,
+          rolesPlayed,
+          industriesWorkedIn
         },
 
         socials: {
-          linkedin: linkedinLink || '',
-          facebook: facebookLink || ''
+          linkedin: linkedinLink,
+          facebook: facebookLink
         },
 
         contributions: {
@@ -433,7 +535,16 @@ const parseMasterSheetAlumni = (buffer) => {
           webinarSpeaker: parseBoolean(volunteerRaw),
           scholarships: parseBoolean(scholarshipRaw)
         }
-      });
+      };
+
+      if (importedContactStatus) {
+        recordObj.contactStatus = importedContactStatus;
+      }
+      if (importedRemarks) {
+        recordObj.backOfficerRemarks = importedRemarks;
+      }
+
+      parsedAlumni.push(recordObj);
     });
   }
 
@@ -465,6 +576,8 @@ const parseMasterSheetAlumni = (buffer) => {
 
 module.exports = {
   normalizeHeader,
+  normalizeEmail,
+  normalizePhone,
   detectHeaderRow,
   sanitizeMobile,
   parseExcelBuffer,

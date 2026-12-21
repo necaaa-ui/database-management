@@ -48,7 +48,7 @@ const getAnalyticsSummary = async (req, res) => {
     ] = await Promise.all([
       Alumni.countDocuments(query),
       Alumni.countDocuments({ ...query, verificationStage: 'ADMIN_APPROVED' }),
-      Alumni.countDocuments({ ...query, verificationStage: 'VERIFIED_BY_BACK_OFFICER' }),
+      Alumni.countDocuments({ ...query, verificationStage: { $in: ['VERIFIED_BY_BACK_OFFICER', 'VERIFIED_BY_HEAD'] } }),
       Alumni.countDocuments({ ...query, verificationStage: 'SUBMITTED_BY_STUDENT' }),
       Alumni.countDocuments({ ...query, verificationStage: 'PENDING_SUBMISSION' }),
       Alumni.countDocuments({ ...query, contactStatus: 'REACHED_COMPLETE' }),
@@ -199,10 +199,7 @@ const getWeeklyBreakdown = async (req, res) => {
 
     // 4. Query Achieved Records (Records that reached final verification / approval)
     const achievedQuery = {
-      $or: [
-        { verificationStage: 'ADMIN_APPROVED' },
-        { verificationStage: 'VERIFIED_BY_BACK_OFFICER' }
-      ]
+      verificationStage: { $in: ['ADMIN_APPROVED', 'VERIFIED_BY_BACK_OFFICER', 'VERIFIED_BY_HEAD'] }
     };
 
     if (studentId && studentId !== 'ALL') {
@@ -244,7 +241,7 @@ const getWeeklyBreakdown = async (req, res) => {
     const conversionRate = totalTarget > 0 ? Number(((totalAchieved / totalTarget) * 100).toFixed(1)) : 0;
 
     const dbDepartments = await Alumni.distinct('department');
-    const defaultDepartments = ['CSE', 'ECE', 'EEE', 'MECH', 'CIVIL', 'IT'];
+    const defaultDepartments = ['CSE', 'ECE', 'EEE', 'MECH', 'CIVIL', 'IT', 'AIDS', 'OTHER'];
     const departmentList = Array.from(new Set([...defaultDepartments, ...(dbDepartments || [])]))
       .filter(d => d && d.trim() !== '');
 

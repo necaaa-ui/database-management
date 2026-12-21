@@ -45,7 +45,6 @@ const AdminDashboard = () => {
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
-    password: 'Password123!',
     role: 'STAFF_COORDINATOR',
     department: 'CSE'
   });
@@ -55,7 +54,7 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const [alumniRes, statsRes, usersRes, payoutRes] = await Promise.all([
-        api.get('/alumni'),
+        api.get('/alumni', { params: { limit: 500 } }),
         api.get('/alumni/stats'),
         api.get('/admin/users'),
         api.get('/admin/payout-requests').catch(() => ({ data: { data: [] } }))
@@ -68,6 +67,7 @@ const AdminDashboard = () => {
       setLoading(false);
     } catch (error) {
       console.error('Error fetching admin data:', error);
+      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to load admin dashboard data.' });
       setLoading(false);
     }
   };
@@ -122,7 +122,7 @@ const AdminDashboard = () => {
     try {
       const response = await api.post('/admin/users', newUser);
       setActionMessage({ type: 'success', text: response.data.message });
-      setNewUser({ name: '', email: '', password: 'Password123!', role: 'STAFF_COORDINATOR', department: 'CSE' });
+      setNewUser({ name: '', email: '', role: 'STAFF_COORDINATOR', department: 'CSE' });
       setCreatingUser(false);
       fetchData();
     } catch (error) {
@@ -736,6 +736,7 @@ const AdminDashboard = () => {
       <AddStudentModal
         isOpen={isAddStudentModalOpen}
         onClose={() => setIsAddStudentModalOpen(false)}
+        onUserAdded={fetchData}
         onRefresh={fetchData}
       />
 

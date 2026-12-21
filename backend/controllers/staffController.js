@@ -66,7 +66,7 @@ const getStudentCoordinators = async (req, res) => {
         });
         const submitted = await Alumni.countDocuments({ 
           assignedTo: student._id, 
-          verificationStage: { $in: ['SUBMITTED_BY_STUDENT', 'VERIFIED_BY_HEAD', 'ADMIN_APPROVED'] } 
+          verificationStage: { $in: ['SUBMITTED_BY_STUDENT', 'VERIFIED_BY_BACK_OFFICER', 'VERIFIED_BY_HEAD', 'ADMIN_APPROVED'] } 
         });
 
         // Find last recorded call log date

@@ -20,6 +20,7 @@ const {
   deleteUser
 } = require('../controllers/adminController');
 
+router.post('/upload-master', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
 router.post('/upload-master-sheet', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
 router.post('/upload-excel', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);
 router.post('/alumni/upload', protect, authorize('ADMIN'), upload.single('file'), uploadMasterSheet);

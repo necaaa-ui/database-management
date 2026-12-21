@@ -1,54 +1,80 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, UserCheck, Briefcase, MapPin, Share2, Award, CheckCircle2 } from 'lucide-react';
+import { X, Save, UserCheck, Briefcase, MapPin, Share2, Award, CheckCircle2, GraduationCap } from 'lucide-react';
 import api from '../services/api';
 
-const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    salutation: 'Mr.',
-    gender: 'Male',
-    dob: '',
-    mobile: '',
-    email: '',
-    currentLocation: '',
-    homeTown: '',
-    address: { correspondenceAddress: '', city: '', state: '', country: 'India', pincode: '' },
-    professional: { company: '', position: '', experienceYears: 0, skills: '', rolesPlayed: '', industriesWorkedIn: '' },
-    socials: { linkedin: '', facebook: '' },
-    contributions: { mentorStudents: false, webinarSpeaker: false, scholarships: false }
-  });
+const INITIAL_FORM_STATE = {
+  name: '',
+  salutation: '',
+  gender: '',
+  dob: '',
+  mobile: '',
+  email: '',
+  regNo: '',
+  batch: '',
+  department: '',
+  degree: '',
+  educationalCourse: '',
+  educationalInstitute: '',
+  startYear: '',
+  endYear: '',
+  higherStudies: '',
+  currentLocation: '',
+  homeTown: '',
+  address: { correspondenceAddress: '', city: '', state: '', country: '', pincode: '' },
+  professional: { company: '', position: '', experienceYears: '', skills: '', rolesPlayed: '', industriesWorkedIn: '' },
+  socials: { linkedin: '', facebook: '' },
+  contributions: { mentorStudents: false, webinarSpeaker: false, scholarships: false }
+};
 
+const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
+  const [formData, setFormData] = useState(INITIAL_FORM_STATE);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      setFormData(INITIAL_FORM_STATE);
+      setMessage(null);
+      return;
+    }
+
     if (alumni) {
+      setMessage(null);
       setFormData({
         name: alumni.name || '',
-        salutation: alumni.salutation || 'Mr.',
-        gender: alumni.gender || 'Male',
+        salutation: alumni.salutation || '',
+        gender: alumni.gender || '',
         dob: alumni.dob ? new Date(alumni.dob).toISOString().split('T')[0] : '',
-        mobile: alumni.mobile || '',
-        email: alumni.email || '',
-        currentLocation: alumni.currentLocation || '',
+        mobile: alumni.mobile || alumni.mobile_phone_no || '',
+        email: alumni.email || alumni.email_id || '',
+        regNo: alumni.regNo || '',
+        batch: alumni.batch || alumni.endYear || alumni.graduationYear || '',
+        department: alumni.department || '',
+        degree: alumni.degree || alumni.educationalCourse || '',
+        educationalCourse: alumni.educationalCourse || alumni.degree || '',
+        educationalInstitute: alumni.educationalInstitute || '',
+        startYear: alumni.startYear || '',
+        endYear: alumni.endYear || alumni.batch || '',
+        higherStudies: alumni.higherStudies || alumni.higher_studies || '',
+        currentLocation: alumni.currentLocation || alumni.current_location || '',
         homeTown: alumni.homeTown || '',
         address: {
           correspondenceAddress: alumni.address?.correspondenceAddress || '',
           city: alumni.address?.city || '',
           state: alumni.address?.state || '',
-          country: alumni.address?.country || 'India',
+          country: alumni.address?.country || '',
           pincode: alumni.address?.pincode || ''
         },
         professional: {
-          company: alumni.professional?.company || '',
-          position: alumni.professional?.position || '',
-          experienceYears: alumni.professional?.experienceYears || 0,
-          skills: Array.isArray(alumni.professional?.skills) ? alumni.professional.skills.join(', ') : '',
+          company: alumni.professional?.company || alumni.company || '',
+          position: alumni.professional?.position || alumni.designation || '',
+          experienceYears: alumni.professional?.experienceYears !== undefined && alumni.professional?.experienceYears !== null ? String(alumni.professional.experienceYears) : '',
+          skills: Array.isArray(alumni.professional?.skills) ? alumni.professional.skills.join(', ') : (alumni.professional?.skills || ''),
           rolesPlayed: alumni.professional?.rolesPlayed || '',
           industriesWorkedIn: alumni.professional?.industriesWorkedIn || ''
         },
         socials: {
-          linkedin: alumni.socials?.linkedin || '',
+          linkedin: alumni.socials?.linkedin || alumni.linkedin_url || '',
           facebook: alumni.socials?.facebook || ''
         },
         contributions: {
@@ -58,7 +84,7 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
         }
       });
     }
-  }, [alumni]);
+  }, [alumni, isOpen]);
 
   if (!isOpen || !alumni) return null;
 
@@ -72,6 +98,9 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
         ...formData,
         professional: {
           ...formData.professional,
+          experienceYears: formData.professional.experienceYears !== '' && formData.professional.experienceYears !== null
+            ? Number(formData.professional.experienceYears)
+            : null,
           skills: formData.professional.skills.split(',').map(s => s.trim()).filter(Boolean)
         }
       };
@@ -135,8 +164,10 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
                   onChange={e => setFormData({ ...formData, salutation: e.target.value })}
                   className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
                 >
+                  <option value="">--</option>
                   <option value="Mr.">Mr.</option>
                   <option value="Ms.">Ms.</option>
+                  <option value="Mrs.">Mrs.</option>
                   <option value="Dr.">Dr.</option>
                   <option value="Prof.">Prof.</option>
                 </select>
@@ -155,10 +186,9 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Mobile Number *</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Mobile Number</label>
                 <input
                   type="text"
-                  required
                   value={formData.mobile}
                   onChange={e => setFormData({ ...formData, mobile: e.target.value })}
                   className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
@@ -197,7 +227,64 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
             </div>
           </div>
 
-          {/* Section 2: Address */}
+          {/* Section 2: Academic & Higher Studies */}
+          <div className="space-y-4 pt-2">
+            <h4 className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+              <GraduationCap className="w-4 h-4" /> 2. Academic & Higher Studies
+            </h4>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Department</label>
+                <input
+                  type="text"
+                  value={formData.department}
+                  onChange={e => setFormData({ ...formData, department: e.target.value })}
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Batch / Year</label>
+                <input
+                  type="text"
+                  value={formData.batch}
+                  onChange={e => setFormData({ ...formData, batch: e.target.value, endYear: e.target.value, graduationYear: e.target.value })}
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Register No</label>
+                <input
+                  type="text"
+                  value={formData.regNo}
+                  onChange={e => setFormData({ ...formData, regNo: e.target.value })}
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Degree / Course</label>
+                <input
+                  type="text"
+                  value={formData.educationalCourse}
+                  onChange={e => setFormData({ ...formData, educationalCourse: e.target.value, degree: e.target.value })}
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-400 mb-1">Higher Studies (PG / Masters)</label>
+                <input
+                  type="text"
+                  value={formData.higherStudies}
+                  onChange={e => setFormData({ ...formData, higherStudies: e.target.value })}
+                  placeholder="e.g. M.Tech, MBA, MS"
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Address */}
           <div className="space-y-4 pt-2">
             <h4 className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
               <MapPin className="w-4 h-4" /> 2. Correspondence Address
@@ -274,8 +361,10 @@ const EditAlumniDrawer = ({ alumni, isOpen, onClose, onRefresh }) => {
                 <input
                   type="number"
                   min="0"
+                  step="0.1"
                   value={formData.professional.experienceYears}
-                  onChange={e => setFormData({ ...formData, professional: { ...formData.professional, experienceYears: Number(e.target.value) } })}
+                  onChange={e => setFormData({ ...formData, professional: { ...formData.professional, experienceYears: e.target.value } })}
+                  placeholder="Years"
                   className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-xs text-slate-900 dark:text-white"
                 />
               </div>

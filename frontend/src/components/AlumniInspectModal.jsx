@@ -98,11 +98,16 @@ export default function AlumniInspectModal({ alumniId, userRole, isOpen, onClose
               </div>
 
               <div className="bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider">Professional Info</span>
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider">Professional & Academic</span>
                 <div className="mt-2 text-xs space-y-1 text-slate-800 dark:text-slate-200">
-                  <p className="font-semibold text-slate-900 dark:text-white">{data.professional?.position || 'Not Listed'}</p>
-                  <p className="text-slate-600 dark:text-slate-400">{data.professional?.company || 'Not Listed'}</p>
-                  <p className="text-slate-600 dark:text-slate-400">{data.professional?.experienceYears ? `${data.professional.experienceYears} Yrs Experience` : ''}</p>
+                  <p className="font-semibold text-slate-900 dark:text-white">{data.professional?.position || data.designation || 'Not Listed'}</p>
+                  <p className="text-slate-600 dark:text-slate-400">{data.professional?.company || data.company || 'Not Listed'}</p>
+                  <p className="text-slate-600 dark:text-slate-400">
+                    {[data.department, data.educationalCourse || data.degree, data.higherStudies ? `PG: ${data.higherStudies}` : ''].filter(Boolean).join(' • ') || '—'}
+                  </p>
+                  {data.socials?.linkedin && (
+                    <p className="text-sky-600 dark:text-sky-400 truncate">{data.socials.linkedin}</p>
+                  )}
                 </div>
               </div>
 

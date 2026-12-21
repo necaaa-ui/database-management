@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const path = require('path');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
@@ -48,9 +49,10 @@ app.use(cors({
   credentials: true
 }));
 
-// Express Body Parsers
+// Express Body & Cookie Parsers
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // Route Files
 const authRoutes = require('./routes/authRoutes');
@@ -60,6 +62,7 @@ const officerRoutes = require('./routes/officerRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const ssoRoutes = require('./sso/routes/dashboard');
+const chamberRoutes = require('./single-sign-on/routes/chamber.routes');
 
 // Mount Routes (supports both root /api and /database-management/api subpath deployments)
 const mountApiRoutes = (prefix) => {
@@ -74,11 +77,14 @@ const mountApiRoutes = (prefix) => {
   app.use(`${prefix}/users`, adminRoutes);
   app.use(`${prefix}/analytics`, analyticsRoutes);
   app.use(`${prefix}/dashboard`, ssoRoutes);
+  app.use(`${prefix}/chamber`, chamberRoutes);
 };
 
 mountApiRoutes('/api');
 mountApiRoutes('/database-management/api');
 app.use('/auth', authRoutes);
+app.use('/chamber', chamberRoutes);
+app.use('/database-management/chamber', chamberRoutes);
 app.use('/alumnimain/api/dashboard', ssoRoutes);
 
 // Health Check Endpoint (supports root /api and subpath deployments)

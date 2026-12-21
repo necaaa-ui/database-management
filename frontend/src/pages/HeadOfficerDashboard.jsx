@@ -33,7 +33,7 @@ const HeadOfficerDashboard = () => {
     setLoading(true);
     try {
       const [alumniRes, inactiveRes, statsRes] = await Promise.all([
-        api.get('/alumni'),
+        api.get('/alumni', { params: { limit: 500 } }),
         api.get('/officer/inactive-students'),
         api.get('/alumni/stats')
       ]);
@@ -44,6 +44,7 @@ const HeadOfficerDashboard = () => {
       setLoading(false);
     } catch (error) {
       console.error('Error fetching head officer data:', error);
+      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to load Head Officer dashboard data.' });
       setLoading(false);
     }
   };

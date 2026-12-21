@@ -36,7 +36,7 @@ const StaffDashboard = () => {
     setLoading(true);
     try {
       const [alumniRes, studentsRes, activityRes] = await Promise.allSettled([
-        api.get('/alumni'),
+        api.get('/alumni', { params: { limit: 500 } }),
         api.get('/staff/students'),
         api.get('/staff/coordinators/activity')
       ]);
@@ -49,6 +49,13 @@ const StaffDashboard = () => {
       }
       if (activityRes.status === 'fulfilled') {
         setCoordinatorActivity(activityRes.value?.data?.data || []);
+      }
+      const firstRejected = [alumniRes, studentsRes, activityRes].find((r) => r.status === 'rejected');
+      if (firstRejected) {
+        setMessage({
+          type: 'error',
+          text: firstRejected.reason?.response?.data?.message || 'Some coordinator metrics failed to load.'
+        });
       }
       setLoading(false);
     } catch (error) {
@@ -150,14 +157,17 @@ const StaffDashboard = () => {
   };
 
   const handleEscalationUpdate = async (alumniId, newLevel) => {
+    setMessage(null);
     try {
-      await api.put(`/alumni/${alumniId}/escalation`, {
+      const res = await api.put(`/alumni/${alumniId}/escalation`, {
         escalationLevel: newLevel,
         remark: 'Updated by Staff Coordinator'
       });
+      setMessage({ type: 'success', text: res.data?.message || 'Escalation status updated successfully.' });
       fetchData();
     } catch (error) {
       console.error('Error updating escalation:', error);
+      setMessage({ type: 'error', text: error.response?.data?.message || 'Failed to update escalation level.' });
     }
   };
 

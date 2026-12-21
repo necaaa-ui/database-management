@@ -38,10 +38,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
     regNo: '',
     educationalCourse: '',
     educationalInstitute: '',
-    department: 'CSE',
+    department: '',
     startYear: '',
     endYear: '',
     batch: '',
+    higherStudies: '',
 
     // 4. Professional Details & Experience
     company: '',
@@ -101,12 +102,13 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
 
         // 3. Academics
         regNo: data.regNo || '',
-        educationalCourse: data.educationalCourse || data.degree || 'B.Tech',
+        educationalCourse: data.educationalCourse || data.degree || '',
         educationalInstitute: data.educationalInstitute || '',
-        department: data.department || 'CSE',
+        department: data.department || '',
         startYear: data.startYear || '',
         endYear: data.endYear || data.batch || '',
         batch: data.batch || data.endYear || '',
+        higherStudies: data.higherStudies || data.higher_studies || '',
 
         // 4. Professional
         company: data.professional?.company || '',
@@ -145,11 +147,6 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
       setActiveTab('personal');
       return;
     }
-    if (!formData.mobile.trim()) {
-      setStatusMessage({ type: 'error', text: 'Mobile Phone No. is required' });
-      setActiveTab('personal');
-      return;
-    }
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       setStatusMessage({ type: 'error', text: 'Invalid Email format' });
       setActiveTab('personal');
@@ -184,9 +181,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
         startYear: formData.startYear,
         endYear: formData.endYear || formData.batch,
         batch: formData.batch || formData.endYear,
+        higherStudies: formData.higherStudies,
         company: formData.company,
         position: formData.position,
-        workExperienceYears: Number(formData.workExperienceYears) || 0,
+        workExperienceYears: formData.workExperienceYears !== '' && formData.workExperienceYears !== null ? Number(formData.workExperienceYears) : null,
         skills: formData.skills,
         industriesWorkedIn: formData.industriesWorkedIn,
         rolesPlayed: formData.rolesPlayed,
@@ -320,7 +318,9 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
             {/* Status Toast */}
             {statusMessage && (
               <div className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
-                statusMessage.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-800 border-rose-300'
+                statusMessage.type === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800'
               }`}>
                 {statusMessage.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" /> : <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />}
                 <span>{statusMessage.text}</span>
@@ -399,7 +399,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">email_id (Email Address)</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Email Address</label>
                     <input
                       type="email"
                       value={formData.email}
@@ -428,87 +428,87 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Current Location</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Current Location</label>
                     <input
                       type="text"
                       value={formData.currentLocation}
                       onChange={(e) => handleInputChange('currentLocation', e.target.value)}
                       placeholder="e.g. Bangalore, Karnataka"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Home Town</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Home Town</label>
                     <input
                       type="text"
                       value={formData.homeTown}
                       onChange={(e) => handleInputChange('homeTown', e.target.value)}
                       placeholder="e.g. Madurai"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Area in City/Town/Location</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Area in City/Town/Location</label>
                     <input
                       type="text"
                       value={formData.areaInCityTownLocation}
                       onChange={(e) => handleInputChange('areaInCityTownLocation', e.target.value)}
                       placeholder="e.g. HSR Layout Sector 1"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Alumni Chapter</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Alumni Chapter</label>
                     <input
                       type="text"
                       value={formData.chapter}
                       onChange={(e) => handleInputChange('chapter', e.target.value)}
                       placeholder="e.g. Bangalore Chapter"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="text-slate-700 font-semibold block mb-1">Correspondence Address</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Correspondence Address</label>
                     <input
                       type="text"
                       value={formData.correspondenceAddress}
                       onChange={(e) => handleInputChange('correspondenceAddress', e.target.value)}
                       placeholder="Street, Flat No, Building..."
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Correspondence City</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Correspondence City</label>
                     <input
                       type="text"
                       value={formData.correspondenceCity}
                       onChange={(e) => handleInputChange('correspondenceCity', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Correspondence State</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Correspondence State</label>
                     <input
                       type="text"
                       value={formData.correspondenceState}
                       onChange={(e) => handleInputChange('correspondenceState', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Correspondence Pincode</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Correspondence Pincode</label>
                     <input
                       type="text"
                       value={formData.correspondencePincode}
                       onChange={(e) => handleInputChange('correspondencePincode', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -520,58 +520,59 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Educational Course / Degree</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Educational Course / Degree</label>
                     <input
                       type="text"
                       value={formData.educationalCourse}
                       onChange={(e) => handleInputChange('educationalCourse', e.target.value)}
                       placeholder="e.g. B.Tech Computer Science"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Educational Institute</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Educational Institute</label>
                     <input
                       type="text"
                       value={formData.educationalInstitute}
                       onChange={(e) => handleInputChange('educationalInstitute', e.target.value)}
                       placeholder="e.g. College of Engineering"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Department</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Department</label>
                     <select
                       value={formData.department}
                       onChange={(e) => handleInputChange('department', e.target.value)}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                     >
-                      <option value="CSE">CSE</option>
-                      <option value="IT">IT</option>
-                      <option value="ECE">ECE</option>
-                      <option value="EEE">EEE</option>
-                      <option value="MECH">MECH</option>
-                      <option value="CIVIL">CIVIL</option>
-                      <option value="AIDS">AIDS</option>
-                      <option value="OTHER">OTHER</option>
+                      <option value="" className="dark:bg-[#1E293B]">Select Department</option>
+                      <option value="CSE" className="dark:bg-[#1E293B]">CSE</option>
+                      <option value="IT" className="dark:bg-[#1E293B]">IT</option>
+                      <option value="ECE" className="dark:bg-[#1E293B]">ECE</option>
+                      <option value="EEE" className="dark:bg-[#1E293B]">EEE</option>
+                      <option value="MECH" className="dark:bg-[#1E293B]">MECH</option>
+                      <option value="CIVIL" className="dark:bg-[#1E293B]">CIVIL</option>
+                      <option value="AIDS" className="dark:bg-[#1E293B]">AIDS</option>
+                      <option value="OTHER" className="dark:bg-[#1E293B]">OTHER</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Start Year</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Start Year</label>
                     <input
                       type="text"
                       value={formData.startYear}
                       onChange={(e) => handleInputChange('startYear', e.target.value)}
                       placeholder="e.g. 1992"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">End Year / Batch *</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">End Year / Batch *</label>
                     <input
                       type="text"
                       value={formData.endYear}
@@ -580,7 +581,18 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                         handleInputChange('batch', e.target.value);
                       }}
                       placeholder="e.g. 1996"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Higher Studies (PG / Masters)</label>
+                    <input
+                      type="text"
+                      value={formData.higherStudies}
+                      onChange={(e) => handleInputChange('higherStudies', e.target.value)}
+                      placeholder="e.g. M.Tech, MBA, MS"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>
@@ -592,90 +604,90 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Company / Employer</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Company / Employer</label>
                     <input
                       type="text"
                       value={formData.company}
                       onChange={(e) => handleInputChange('company', e.target.value)}
                       placeholder="e.g. Microsoft, Infosys"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Position / Designation</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Position / Designation</label>
                     <input
                       type="text"
                       value={formData.position}
                       onChange={(e) => handleInputChange('position', e.target.value)}
                       placeholder="e.g. VP Engineering"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Work Experience (in years)</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Work Experience (in years)</label>
                     <input
                       type="number"
                       value={formData.workExperienceYears}
                       onChange={(e) => handleInputChange('workExperienceYears', e.target.value)}
                       placeholder="e.g. 10"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Industries Worked In</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Industries Worked In</label>
                     <input
                       type="text"
                       value={formData.industriesWorkedIn}
                       onChange={(e) => handleInputChange('industriesWorkedIn', e.target.value)}
                       placeholder="e.g. FinTech, Cloud Computing"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Roles Played</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Roles Played</label>
                     <input
                       type="text"
                       value={formData.rolesPlayed}
                       onChange={(e) => handleInputChange('rolesPlayed', e.target.value)}
                       placeholder="e.g. Tech Lead, Product Owner"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Professional Skills</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Professional Skills</label>
                     <input
                       type="text"
                       value={formData.skills}
                       onChange={(e) => handleInputChange('skills', e.target.value)}
                       placeholder="e.g. React, Node.js, Python"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="text-slate-700 font-semibold block mb-1">LinkedIn Link</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">LinkedIn Link</label>
                     <input
                       type="text"
                       value={formData.linkedin}
                       onChange={(e) => handleInputChange('linkedin', e.target.value)}
                       placeholder="https://linkedin.com/in/username"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 font-semibold block mb-1">Facebook Link</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Facebook Link</label>
                     <input
                       type="text"
                       value={formData.facebook}
                       onChange={(e) => handleInputChange('facebook', e.target.value)}
                       placeholder="https://facebook.com/username"
-                      className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
+                      className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
                 </div>

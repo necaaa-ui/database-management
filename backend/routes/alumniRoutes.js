@@ -33,8 +33,8 @@ router.get('/', protect, getAlumni);
 
 // Two-Way Inspection & Remarks Endpoints
 router.get('/:id/diff', protect, authorize('CHAMBER_BACK_OFFICER', 'BACK_OFFICER', 'BACKOFFICE', 'HEAD_OFFICER', 'ADMIN'), getAlumniDiff);
-router.get('/:id/inspect', protect, authorize('CHAMBER_BACK_OFFICER', 'HEAD_OFFICER', 'ADMIN'), inspectAlumni);
-router.post('/:id/add-remark', protect, authorize('CHAMBER_BACK_OFFICER', 'HEAD_OFFICER', 'ADMIN'), addRemarkPost);
+router.get('/:id/inspect', protect, authorize('CHAMBER_BACK_OFFICER', 'BACK_OFFICER', 'BACKOFFICE', 'HEAD_OFFICER', 'ADMIN'), inspectAlumni);
+router.post('/:id/add-remark', protect, authorize('CHAMBER_BACK_OFFICER', 'BACK_OFFICER', 'BACKOFFICE', 'HEAD_OFFICER', 'ADMIN'), addRemarkPost);
 router.get('/:id/student-remarks', protect, authorize('STUDENT_COORDINATOR'), getStudentRemarks);
 
 router.get('/:id', protect, getAlumniById);

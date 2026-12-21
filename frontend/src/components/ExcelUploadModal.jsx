@@ -10,9 +10,28 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
   const [loading, setLoading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
   const [showDuplicateAudit, setShowDuplicateAudit] = useState(true);
-  const [auditFilter, setAuditFilter] = useState('ALL'); // 'ALL' | 'IN_FILE_DUPLICATE' | 'DATABASE_DUPLICATE'
+  const [auditFilter, setAuditFilter] = useState('ALL'); // 'ALL' | 'IN_FILE' | 'DB_UPDATED' | 'FAILED'
 
   if (!isOpen) return null;
+
+  const formatPreviewCell = (cell, headerName = '') => {
+    if (cell === undefined || cell === null || cell === '') return '';
+    if (cell instanceof Date && !isNaN(cell.getTime())) {
+      const y = cell.getFullYear();
+      const m = String(cell.getMonth() + 1).padStart(2, '0');
+      const d = String(cell.getDate()).padStart(2, '0');
+      return `${d}-${m}-${y}`;
+    }
+    const normHdr = String(headerName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const isDateCol = normHdr.includes('dateofbirth') || normHdr === 'dob' || normHdr.includes('birthdate') || normHdr.includes('updatedon') || normHdr.includes('date');
+    if (isDateCol && typeof cell === 'number' && cell > 1000 && cell < 100000 && XLSX.SSF?.parse_date_code) {
+      const parsed = XLSX.SSF.parse_date_code(cell);
+      if (parsed && parsed.y && parsed.m && parsed.d) {
+        return `${String(parsed.d).padStart(2, '0')}-${String(parsed.m).padStart(2, '0')}-${parsed.y}`;
+      }
+    }
+    return String(cell).trim();
+  };
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
@@ -25,16 +44,42 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
       reader.onload = (evt) => {
         try {
           const bstr = evt.target.result;
-          const wb = XLSX.read(bstr, { type: 'binary' });
-          setSheetNames(wb.SheetNames || []);
-          
-          // Dedicated Alumni sheet or first sheet
-          const alumniSheetRegex = /(alumni|graduated|alumni_data|alumni_master)/i;
-          const targetSheet = wb.SheetNames.find(s => alumniSheetRegex.test(s)) || wb.SheetNames[0];
-          
+          const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+          const allSheets = wb.SheetNames || [];
+          setSheetNames(allSheets);
+
+          const summarySheetRegex = /^(to\s*print|print|summary|overview|report|dataset\s*info)$/i;
+          const alumniSheetRegex = /(alumni|graduated|alumni_data|alumni_master|cse|it|ece|eee|mech|civil|aids)/i;
+          const nonSummarySheets = allSheets.filter((s) => !summarySheetRegex.test(s.trim()));
+          const targetSheet =
+            nonSummarySheets.find((s) => alumniSheetRegex.test(s)) ||
+            nonSummarySheets[0] ||
+            allSheets[0];
+
           const ws = wb.Sheets[targetSheet];
-          const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
-          setPreviewRows(data.slice(0, 6)); // Preview first 5 data rows + header
+          const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+          // Auto-detect header row in first 10 rows just like backend
+          let headerIdx = 0;
+          const coreKw = ['name', 'alumniname', 'fullname', 'email', 'emailid', 'phone', 'mobile', 'mobilephoneno'];
+          for (let i = 0; i < Math.min(10, rawRows.length); i++) {
+            const norms = (rawRows[i] || []).map((c) => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+            const hits = norms.filter((n) => coreKw.includes(n)).length;
+            if (hits >= 2) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          const headers = (rawRows[headerIdx] || []).map((h) => String(h || '').trim());
+          const colCount = headers.length;
+          const nonEmptyDataRows = rawRows
+            .slice(headerIdx + 1)
+            .filter((r) => Array.isArray(r) && r.some((v) => v !== undefined && v !== null && String(v).trim() !== ''))
+            .slice(0, 5)
+            .map((r) => Array.from({ length: colCount }, (_, cIdx) => formatPreviewCell(r[cIdx], headers[cIdx])));
+
+          setPreviewRows([headers, ...nonEmptyDataRows]);
         } catch (err) {
           console.error('Error parsing preview:', err);
         }
@@ -56,13 +101,12 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
     try {
       let response;
       try {
-        response = await api.post('/admin/upload-master-sheet', formData, {
+        response = await api.post('/admin/upload-master', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
       } catch (err1) {
         if (err1.response && err1.response.status === 404) {
-          console.warn("Primary endpoint 404, retrying on fallback /admin/upload-excel...");
-          response = await api.post('/admin/upload-excel', formData, {
+          response = await api.post('/admin/upload-master-sheet', formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
           });
         } else {
@@ -70,6 +114,7 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
         }
       }
 
+      setAuditFilter('ALL');
       setUploadResult({ success: true, ...response.data });
       setLoading(false);
       if (onRefresh) onRefresh();
@@ -78,28 +123,58 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
       const errData = error.response?.data || {};
       const errText = errData.message || 'Error executing Master Sheet ingestion';
       const details = errData.details || null;
+      setAuditFilter('ALL');
       setUploadResult({
         success: false,
         message: errText,
         details,
+        totalRows: errData.totalRows ?? errData.stats?.totalRows ?? 0,
+        inserted: errData.inserted ?? 0,
+        updated: errData.updated ?? 0,
+        inFileDuplicates: errData.inFileDuplicates ?? 0,
+        failed: errData.failed ?? errData.stats?.failedCount ?? 0,
+        auditDetails: errData.auditDetails || {
+          inFile: [],
+          database: [],
+          failed: errData.invalidRows || details?.validationErrors || []
+        },
         detectedHeaders: errData.detectedHeaders || details?.detectedHeaders || [],
         invalidRows: errData.invalidRows || details?.validationErrors || []
       });
     }
   };
 
-  const stats = uploadResult?.stats || {
-    totalRows: uploadResult?.summary?.totalRowsScanned || 0,
-    insertedCount: uploadResult?.summary?.insertedCount || 0,
-    updatedCount: uploadResult?.summary?.updatedCount || 0,
-    duplicateCount: uploadResult?.summary?.duplicateCount || 0,
-    failedCount: uploadResult?.summary?.skippedCount || 0
+  const summaryCounts = {
+    totalRows: uploadResult?.totalRows ?? uploadResult?.stats?.totalRows ?? uploadResult?.summary?.totalRowsScanned ?? 0,
+    inserted: uploadResult?.inserted ?? uploadResult?.stats?.insertedCount ?? uploadResult?.summary?.insertedCount ?? 0,
+    updated: uploadResult?.updated ?? uploadResult?.stats?.updatedCount ?? uploadResult?.summary?.updatedCount ?? 0,
+    skipped: uploadResult?.inFileDuplicates ?? uploadResult?.stats?.inFileDuplicates ?? uploadResult?.summary?.inFileDuplicates ?? 0,
+    failed: uploadResult?.failed ?? uploadResult?.stats?.failedCount ?? uploadResult?.summary?.failedCount ?? 0
   };
 
-  const duplicateRecords = uploadResult?.duplicateRecords || [];
-  const filteredDuplicates = duplicateRecords.filter(item => {
+  const inFileList = (uploadResult?.auditDetails?.inFile || []).map((item) => ({
+    ...item,
+    _bucket: 'IN_FILE',
+    alumniName: item.alumniName || item.name || 'Unknown',
+    identityKey: item.identityKey || item.identifier || '—'
+  }));
+  const dbUpdatedList = (uploadResult?.auditDetails?.database || []).map((item) => ({
+    ...item,
+    _bucket: 'DB_UPDATED',
+    alumniName: item.alumniName || item.name || 'Unknown',
+    identityKey: item.identityKey || item.identifier || '—'
+  }));
+  const failedList = (uploadResult?.auditDetails?.failed || uploadResult?.invalidRows || []).map((item) => ({
+    ...item,
+    _bucket: 'FAILED',
+    alumniName: item.alumniName || item.name || 'Unknown',
+    identityKey: item.identityKey || item.email || '—'
+  }));
+
+  const combinedAuditRows = [...inFileList, ...dbUpdatedList, ...failedList].sort((a, b) => (a.row || 0) - (b.row || 0));
+  const filteredAuditRows = combinedAuditRows.filter((item) => {
     if (auditFilter === 'ALL') return true;
-    return item.type === auditFilter;
+    return item._bucket === auditFilter;
   });
 
   return (
@@ -137,43 +212,47 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                   {uploadResult.success ? <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" /> : <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />}
                   <span>{uploadResult.message}</span>
                 </div>
-                {uploadResult.summary?.targetSheetName && (
+                {(uploadResult.sheetName || uploadResult.summary?.targetSheetName) && (
                   <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300">
-                    Sheet: {uploadResult.summary.targetSheetName}
+                    Sheet: {uploadResult.sheetName || uploadResult.summary?.targetSheetName}
                   </span>
                 )}
               </div>
 
-              {/* Ingestion Metric Cards Grid */}
+              {/* 5 Clear, Non-Overlapping Ingestion Metric Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono">
                 <div className="bg-white dark:bg-[#1E293B] p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-center shadow-sm">
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Total Rows</span>
-                  <span className="text-slate-900 dark:text-white font-extrabold text-base">{stats.totalRows}</span>
+                  <span className="text-slate-900 dark:text-white font-extrabold text-base tabular-nums">{summaryCounts.totalRows}</span>
                 </div>
 
                 <div className="bg-emerald-50/80 dark:bg-emerald-950/50 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/80 text-center shadow-sm">
                   <span className="text-emerald-700 dark:text-emerald-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Inserted</span>
-                  <span className="text-emerald-800 dark:text-emerald-300 font-extrabold text-base">{stats.insertedCount}</span>
+                  <span className="text-emerald-800 dark:text-emerald-300 font-extrabold text-base tabular-nums">{summaryCounts.inserted}</span>
+                  <span className="block text-[9px] text-emerald-600/80 dark:text-emerald-400/80 font-sans mt-0.5">New records added</span>
                 </div>
 
                 <div className="bg-sky-50/80 dark:bg-sky-950/50 p-3 rounded-xl border border-sky-200 dark:border-sky-800/80 text-center shadow-sm">
                   <span className="text-sky-700 dark:text-sky-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Updated</span>
-                  <span className="text-sky-800 dark:text-sky-300 font-extrabold text-base">{stats.updatedCount}</span>
+                  <span className="text-sky-800 dark:text-sky-300 font-extrabold text-base tabular-nums">{summaryCounts.updated}</span>
+                  <span className="block text-[9px] text-sky-600/80 dark:text-sky-400/80 font-sans mt-0.5">Existing DB updated</span>
                 </div>
 
                 <div className="bg-amber-50/80 dark:bg-amber-950/50 p-3 rounded-xl border border-amber-200 dark:border-amber-800/80 text-center shadow-sm">
-                  <span className="text-amber-700 dark:text-amber-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Duplicates</span>
-                  <span className="text-amber-800 dark:text-amber-300 font-extrabold text-base">{stats.duplicateCount}</span>
+                  <span className="text-amber-700 dark:text-amber-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Skipped</span>
+                  <span className="text-amber-800 dark:text-amber-300 font-extrabold text-base tabular-nums">{summaryCounts.skipped}</span>
+                  <span className="block text-[9px] text-amber-600/80 dark:text-amber-400/80 font-sans mt-0.5">In-file duplicates</span>
                 </div>
 
                 <div className="bg-rose-50/80 dark:bg-rose-950/50 p-3 rounded-xl border border-rose-200 dark:border-rose-800/80 text-center shadow-sm">
                   <span className="text-rose-700 dark:text-rose-400 text-[10px] uppercase font-bold tracking-wider block mb-0.5">Failed</span>
-                  <span className="text-rose-800 dark:text-rose-300 font-extrabold text-base">{stats.failedCount}</span>
+                  <span className="text-rose-800 dark:text-rose-300 font-extrabold text-base tabular-nums">{summaryCounts.failed}</span>
+                  <span className="block text-[9px] text-rose-600/80 dark:text-rose-400/80 font-sans mt-0.5">Invalid / empty rows</span>
                 </div>
               </div>
 
-              {/* Expandable Duplicate Audit Log Report */}
-              {duplicateRecords.length > 0 && (
+              {/* Expandable Audit Log Report (All, In-File Skipped, DB Updated, Failed) */}
+              {combinedAuditRows.length > 0 && (
                 <div className="bg-white dark:bg-[#1E293B] rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
                   <div 
                     onClick={() => setShowDuplicateAudit(!showDuplicateAudit)}
@@ -182,7 +261,7 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                     <div className="flex items-center gap-2">
                       <Layers className="w-4 h-4 text-[#7C3AED] dark:text-purple-400" />
                       <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                        Duplicate Records Audit Details ({duplicateRecords.length})
+                        Ingestion Audit Details ({combinedAuditRows.length})
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -196,34 +275,44 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                   {showDuplicateAudit && (
                     <div className="p-3 space-y-3">
                       {/* Filter Controls */}
-                      <div className="flex items-center justify-between text-[11px] pb-2 border-b border-slate-200 dark:border-slate-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pb-2 border-b border-slate-200 dark:border-slate-700">
                         <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-medium">
                           <Filter className="w-3.5 h-3.5" />
                           <span>Filter Audit View:</span>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
+                            type="button"
                             onClick={() => setAuditFilter('ALL')}
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${auditFilter === 'ALL' ? 'bg-[#7C3AED] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${auditFilter === 'ALL' ? 'bg-[#7C3AED] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
                           >
-                            All ({duplicateRecords.length})
+                            All ({combinedAuditRows.length})
                           </button>
                           <button
-                            onClick={() => setAuditFilter('IN_FILE_DUPLICATE')}
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${auditFilter === 'IN_FILE_DUPLICATE' ? 'bg-amber-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400'}`}
+                            type="button"
+                            onClick={() => setAuditFilter('IN_FILE')}
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${auditFilter === 'IN_FILE' ? 'bg-amber-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-400'}`}
                           >
-                            In-File ({duplicateRecords.filter(d => d.type === 'IN_FILE_DUPLICATE').length})
+                            In-File Skipped ({inFileList.length})
                           </button>
                           <button
-                            onClick={() => setAuditFilter('DATABASE_DUPLICATE')}
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${auditFilter === 'DATABASE_DUPLICATE' ? 'bg-purple-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-purple-700 dark:text-purple-400'}`}
+                            type="button"
+                            onClick={() => setAuditFilter('DB_UPDATED')}
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${auditFilter === 'DB_UPDATED' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-400'}`}
                           >
-                            Database ({duplicateRecords.filter(d => d.type === 'DATABASE_DUPLICATE').length})
+                            DB Updated ({dbUpdatedList.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAuditFilter('FAILED')}
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${auditFilter === 'FAILED' ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-400'}`}
+                          >
+                            Failed ({failedList.length})
                           </button>
                         </div>
                       </div>
 
-                      {/* Duplicate Table */}
+                      {/* Audit Table */}
                       <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
                         <table className="w-full text-left text-[11px]">
                           <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
@@ -231,30 +320,44 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                               <th className="p-2 w-12 text-center">Row</th>
                               <th className="p-2">Alumni Name</th>
                               <th className="p-2">Identity Key</th>
-                              <th className="p-2">Duplicate Category</th>
+                              <th className="p-2">Category</th>
                               <th className="p-2">Action / Reason</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-slate-800 dark:text-slate-200">
-                            {filteredDuplicates.map((item, idx) => (
-                              <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                                <td className="p-2 text-center font-bold text-slate-500 dark:text-slate-400">#{item.row}</td>
-                                <td className="p-2 font-semibold text-slate-900 dark:text-white">{item.name}</td>
-                                <td className="p-2 text-slate-600 dark:text-slate-300 truncate max-w-[140px]">{item.identifier}</td>
-                                <td className="p-2">
-                                  {item.type === 'IN_FILE_DUPLICATE' ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                      In-File Duplicate
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-900 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
-                                      Database Duplicate
-                                    </span>
-                                  )}
+                            {filteredAuditRows.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="p-4 text-center text-slate-500 dark:text-slate-400 font-sans">
+                                  No rows match this filter.
                                 </td>
-                                <td className="p-2 text-slate-500 dark:text-slate-400 text-[10px]">{item.reason}</td>
                               </tr>
-                            ))}
+                            ) : (
+                              filteredAuditRows.map((item, idx) => (
+                                <tr key={`${item._bucket}-${item.row}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                  <td className="p-2 text-center font-bold text-slate-500 dark:text-slate-400">#{item.row}</td>
+                                  <td className="p-2 font-semibold text-slate-900 dark:text-white">{item.alumniName}</td>
+                                  <td className="p-2 text-slate-600 dark:text-slate-300 truncate max-w-[160px]">{item.identityKey}</td>
+                                  <td className="p-2 whitespace-nowrap">
+                                    {item._bucket === 'IN_FILE' && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                        In-File Skipped
+                                      </span>
+                                    )}
+                                    {item._bucket === 'DB_UPDATED' && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-900 dark:text-sky-300 border border-sky-300 dark:border-sky-700">
+                                        DB Updated
+                                      </span>
+                                    )}
+                                    {item._bucket === 'FAILED' && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-900 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                        Failed
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-2 text-slate-500 dark:text-slate-400 text-[10px] font-sans">{item.reason}</td>
+                                </tr>
+                              ))
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -279,21 +382,6 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                       </span>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {/* Failed Errors Log */}
-              {(uploadResult.summary?.errors?.length > 0 || uploadResult.invalidRows?.length > 0) && (
-                <div className="space-y-1 bg-white dark:bg-[#1E293B] p-3 rounded-xl border border-rose-200 dark:border-rose-800 max-h-32 overflow-y-auto">
-                  <div className="text-[11px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                    <span>Row Validation Failure Log ({(uploadResult.summary?.errors || uploadResult.invalidRows).length}):</span>
-                  </div>
-                  {(uploadResult.summary?.errors || uploadResult.invalidRows).map((err, i) => (
-                    <div key={i} className="text-[11px] text-rose-800 dark:text-rose-300 font-mono">
-                      Row {err.row}: {err.reason}
-                    </div>
-                  ))}
                 </div>
               )}
             </div>
@@ -355,7 +443,9 @@ const ExcelUploadModal = ({ isOpen, onClose, onRefresh }) => {
                       {previewRows.slice(1).map((row, rIdx) => (
                         <tr key={rIdx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                           {row.map((cell, cIdx) => (
-                            <td key={cIdx} className="p-2.5 whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">{String(cell || '')}</td>
+                            <td key={cIdx} className="p-2.5 whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">
+                              {cell !== '' && cell !== null && cell !== undefined ? String(cell) : <span className="text-slate-400 dark:text-slate-600">—</span>}
+                            </td>
                           ))}
                         </tr>
                       ))}

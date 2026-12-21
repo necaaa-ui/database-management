@@ -71,6 +71,7 @@ const BackOfficeDashboard = () => {
       setLoading(false);
     } catch (error) {
       console.error('Error fetching back office data:', error);
+      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to load verification queue.' });
       setLoading(false);
     }
   };

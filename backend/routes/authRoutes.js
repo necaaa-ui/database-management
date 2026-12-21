@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { studentRegister, login, getMe, googleAuth } = require('../controllers/authController');
+const { studentRegister, login, getMe, googleAuth, logout } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 
 // Support all route variations to prevent any 404 route mismatches
@@ -12,6 +12,8 @@ router.post('/', studentRegister);
 
 router.post('/login', login);
 router.post('/google', googleAuth);
+router.post('/logout', logout);
+router.get('/logout', logout);
 router.get('/me', protect, getMe);
 
 module.exports = router;

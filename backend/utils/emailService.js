@@ -1,74 +1,113 @@
 const nodemailer = require('nodemailer');
 
-// Create test transporter or use SMTP credentials if available
-let transporter;
+let transporter = null;
+let transporterConfigError = null;
+
+const getSmtpConfig = () => {
+  const host = process.env.EMAIL_HOST || process.env.SMTP_HOST;
+  const port = Number(process.env.EMAIL_PORT || process.env.SMTP_PORT) || 587;
+  const user = process.env.EMAIL_USER || process.env.SMTP_USER;
+  const pass = process.env.EMAIL_PASSWORD || process.env.EMAIL_PASS || process.env.SMTP_PASS;
+  const secureEnv = process.env.EMAIL_SECURE ?? process.env.SMTP_SECURE;
+  const secure =
+    secureEnv !== undefined
+      ? String(secureEnv).toLowerCase() === 'true'
+      : port === 465;
+
+  return { host, port, user, pass, secure };
+};
+
+const getFromAddress = () => {
+  const smtpUser = process.env.EMAIL_USER || process.env.SMTP_USER || 'alumni-support@institution.edu';
+  return process.env.EMAIL_FROM || `"NEC Alumni Outreach Cell" <${smtpUser}>`;
+};
+
+const getPortalUrl = () => {
+  return process.env.FRONTEND_URL || process.env.VAAVE_LOGIN_URL || 'https://alumni.nec.edu.in/user/login.dz';
+};
 
 const initTransporter = async () => {
-  if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+  const { host, port, user, pass, secure } = getSmtpConfig();
+
+  if (host && user && pass) {
     transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
+      host,
+      port,
+      secure,
+      auth: { user, pass }
+    });
+    transporterConfigError = null;
+    return transporter;
+  }
+
+  // Fallback to Ethereal test SMTP in non-production when custom SMTP credentials are not configured
+  try {
+    const testAccount = await nodemailer.createTestAccount();
+    transporter = nodemailer.createTransport({
+      host: 'smtp.ethereal.email',
+      port: 587,
       secure: false,
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
+        user: testAccount.user,
+        pass: testAccount.pass
       }
     });
-  } else {
-    // Generate Ethereal test SMTP account automatically
-    try {
-      const testAccount = await nodemailer.createTestAccount();
-      transporter = nodemailer.createTransport({
-        host: 'smtp.ethereal.email',
-        port: 587,
-        secure: false,
-        auth: {
-          user: testAccount.user,
-          pass: testAccount.pass
-        }
-      });
-      console.log(`Ethereal Email Transporter initialized for ${testAccount.user}`);
-    } catch (err) {
-      console.log('Using console fallback email transport...');
-      transporter = {
-        sendMail: async (opts) => {
-          console.log(`[SIMULATED EMAIL SENT] To: ${opts.to} | Subject: ${opts.subject}\nBody: ${opts.text || opts.html}`);
-          return { messageId: 'simulated-id-' + Date.now() };
-        }
-      };
-    }
+    transporterConfigError = null;
+    console.log(`Ethereal Email Transporter initialized for ${testAccount.user}`);
+    return transporter;
+  } catch (err) {
+    transporter = null;
+    transporterConfigError = new Error(
+      `SMTP is not configured (EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD) and Ethereal fallback failed: ${err.message}`
+    );
+    throw transporterConfigError;
   }
 };
 
-initTransporter();
+initTransporter().catch((err) => {
+  console.warn('[EmailService] Initial SMTP setup warning:', err.message);
+});
 
-const sendReminderEmail = async ({ to, studentName, pendingCount, officerName }) => {
+const dispatchMail = async (mailOptions) => {
+  if (!transporter) {
+    await initTransporter();
+  }
+  if (!transporter) {
+    throw transporterConfigError || new Error('SMTP mail transporter is unavailable');
+  }
+  return transporter.sendMail(mailOptions);
+};
+
+const sendReminderEmail = async ({
+  to,
+  studentName,
+  pendingCount,
+  officerName = 'Coordinator',
+  officerEmail
+}) => {
   const mailOptions = {
-    from: '"NEC Alumni Outreach Cell" <alumni-support@institution.edu>',
+    from: getFromAddress(),
+    replyTo: officerEmail || process.env.EMAIL_USER || process.env.SMTP_USER || 'alumni-support@institution.edu',
     to,
     subject: 'URGENT: Alumni Verification Quota Reminder',
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-        <h2 style="color: #4f46e5;">Alumni Verification Reminder</h2>
+        <h2 style="color: #7c3aed;">Alumni Verification Reminder</h2>
         <p>Dear <strong>${studentName}</strong>,</p>
-        <p>This is an operational notification regarding your assigned alumni data verification quota.</p>
+        <p>This is an operational notification regarding your assigned alumni data verification quota from ${officerName}.</p>
         <div style="background-color: #f3f4f6; padding: 15px; border-radius: 6px; margin: 20px 0;">
           <p style="margin: 0; font-size: 16px; color: #1f2937;">
             Pending Verification Records: <strong style="color: #dc2626;">${pendingCount} records</strong>
           </p>
         </div>
-        <p>Please log into your Student Coordinator portal to conduct outreach calls and submit verified records.</p>
+        <p>Please open your Student Coordinator portal via NEC Alumni SSO to conduct outreach calls and submit verified records.</p>
         <br/>
         <p style="color: #6b7280; font-size: 12px;">NEC Alumni Association • Outreach Cell</p>
       </div>
     `
   };
 
-  if (!transporter) {
-    await initTransporter();
-  }
-
-  const info = await transporter.sendMail(mailOptions);
+  const info = await dispatchMail(mailOptions);
   console.log(`Email dispatched to ${to}. MessageId: ${info.messageId}`);
   return info;
 };
@@ -81,11 +120,11 @@ const sendInitiativeEmail = async ({
   staffCoordinatorName,
   staffCoordinatorEmail,
   department = 'Computer Science & Engineering',
-  loginUrl = process.env.FRONTEND_URL || 'http://localhost:3000/login'
+  loginUrl = getPortalUrl()
 }) => {
   const mailOptions = {
-    from: '"NEC Alumni Outreach Cell" <alumni-support@institution.edu>',
-    replyTo: staffCoordinatorEmail || 'alumni-support@institution.edu',
+    from: getFromAddress(),
+    replyTo: staffCoordinatorEmail || process.env.EMAIL_USER || process.env.SMTP_USER || 'alumni-support@institution.edu',
     to,
     subject: `New Alumni Outreach Allocation - ${department} | NEC Alumni Association`,
     html: `
@@ -152,11 +191,7 @@ const sendInitiativeEmail = async ({
     `
   };
 
-  if (!transporter) {
-    await initTransporter();
-  }
-
-  const info = await transporter.sendMail(mailOptions);
+  const info = await dispatchMail(mailOptions);
   console.log(`Initiative email dispatched to ${to}. MessageId: ${info.messageId}`);
   return info;
 };
@@ -169,11 +204,11 @@ const sendStaffInitiativeReminderEmail = async ({
   staffCoordinatorName = 'Staff Coordinator',
   staffCoordinatorEmail = 'staff@crm.com',
   department = 'Computer Science & Engineering',
-  loginUrl = process.env.FRONTEND_URL || 'http://localhost:3000/login'
+  loginUrl = getPortalUrl()
 }) => {
   const mailOptions = {
-    from: '"NEC Alumni Outreach Cell" <alumni-support@institution.edu>',
-    replyTo: staffCoordinatorEmail || 'alumni-support@institution.edu',
+    from: getFromAddress(),
+    replyTo: staffCoordinatorEmail || process.env.EMAIL_USER || process.env.SMTP_USER || 'alumni-support@institution.edu',
     to,
     subject: 'Outreach Pending Reminder - Action Required | NEC Alumni Portal',
     html: `
@@ -237,16 +272,13 @@ const sendStaffInitiativeReminderEmail = async ({
     `
   };
 
-  if (!transporter) {
-    await initTransporter();
-  }
-
-  const info = await transporter.sendMail(mailOptions);
+  const info = await dispatchMail(mailOptions);
   console.log(`Staff initiative reminder email dispatched to ${to}. MessageId: ${info.messageId}`);
   return info;
 };
 
-module.exports = { 
+module.exports = {
+  getSmtpConfig,
   sendReminderEmail,
   sendInitiativeEmail,
   sendStaffInitiativeReminderEmail

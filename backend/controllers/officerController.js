@@ -153,6 +153,7 @@ const getAlumniDiff = async (req, res) => {
 
     const DIFF_FIELDS = [
       // 1. Personal Information
+      { key: 'salutation', label: 'Salutation' },
       { key: 'name', label: 'Full Name' },
       { key: 'gender', label: 'Gender' },
       { key: 'mobile', label: 'Mobile Phone No' },
@@ -172,6 +173,7 @@ const getAlumniDiff = async (req, res) => {
       { key: 'address.pincode', label: 'Address Pincode' },
 
       // 3. Academic Background
+      { key: 'regNo', label: 'Register No' },
       { key: 'batch', label: 'Batch' },
       { key: 'graduationYear', label: 'Graduation Year' },
       { key: 'department', label: 'Department' },
@@ -180,6 +182,7 @@ const getAlumniDiff = async (req, res) => {
       { key: 'educationalInstitute', label: 'Institute' },
       { key: 'startYear', label: 'Start Year' },
       { key: 'endYear', label: 'End Year' },
+      { key: 'higherStudies', label: 'Higher Studies' },
 
       // 4. Professional Details & Experience
       { key: 'professional.company', label: 'Company' },

@@ -1,6 +1,10 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const { hashPassword, comparePassword } = require('../utils/password');
+const {
+  SESSION_COOKIE_NAME,
+  getSessionCookieOptions
+} = require('../single-sign-on/controller/chamber.controller');
 
 // @desc    Student Coordinator Self-Registration
 // @route   POST /api/auth/student-register, POST /api/auth/register
@@ -122,6 +126,8 @@ const login = async (req, res) => {
       { expiresIn: '7d' }
     );
 
+    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+
     return res.json({
       success: true,
       token,
@@ -212,6 +218,8 @@ const googleAuth = async (req, res) => {
       { expiresIn: '7d' }
     );
 
+    res.cookie(SESSION_COOKIE_NAME, appToken, getSessionCookieOptions());
+
     return res.status(200).json({
       success: true,
       token: appToken,
@@ -232,4 +240,13 @@ const googleAuth = async (req, res) => {
   }
 };
 
-module.exports = { studentRegister, login, getMe, googleAuth };
+// @desc    Clear HttpOnly session cookie
+// @route   POST /api/auth/logout
+// @access  Public
+const logout = (req, res) => {
+  const { maxAge: _maxAge, ...clearOpts } = getSessionCookieOptions();
+  res.clearCookie(SESSION_COOKIE_NAME, clearOpts);
+  return res.status(200).json({ success: true, message: 'Session cleared cleanly' });
+};
+
+module.exports = { studentRegister, login, getMe, googleAuth, logout };

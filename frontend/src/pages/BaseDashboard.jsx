@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { redirectToPortalLogin } from '../services/api';
 import StudentDashboard from './StudentDashboard';
 import StaffDashboard from './StaffDashboard';
 import BackOfficeDashboard from './BackOfficeDashboard';
@@ -11,7 +12,8 @@ const BaseDashboard = () => {
   const { user } = useAuth();
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    redirectToPortalLogin();
+    return null;
   }
 
   switch (user.role) {

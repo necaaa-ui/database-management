@@ -3,55 +3,58 @@ const mongoose = require('mongoose');
 const alumniSchema = new mongoose.Schema({
   // 1. Personal Information
   name: { type: String, required: true, trim: true, index: true },
-  gender: { type: String, enum: ['Male', 'Female', 'Other', ''], default: '' },
-  mobile: { type: String, default: '', trim: true, index: true }, // mobile_phone_no
-  dob: Date, // date_of_birth
-  email: { type: String, lowercase: true, trim: true, index: true }, // email_id
-  label: String, // Label / Tag
-  profileUpdatedOn: Date, // profile_updated_on
+  salutation: { type: String, default: null, trim: true },
+  gender: { type: String, enum: ['Male', 'Female', 'Other', '', null], default: null },
+  mobile: { type: String, default: null, trim: true, index: true }, // mobile_phone_no
+  dob: { type: Date, default: null }, // date_of_birth
+  email: { type: String, default: null, lowercase: true, trim: true, index: true }, // email_id
+  label: { type: String, default: null }, // Label / Tag
+  profileUpdatedOn: { type: Date, default: null }, // profile_updated_on
 
   // 2. Location & Address Details
-  currentLocation: String, // current_location
-  homeTown: String, // home_town
-  areaInCityTownLocation: String, // area_in_city_town_location
-  chapter: String, // chapter
+  currentLocation: { type: String, default: null }, // current_location
+  homeTown: { type: String, default: null }, // home_town
+  areaInCityTownLocation: { type: String, default: null }, // area_in_city_town_location
+  chapter: { type: String, default: null }, // chapter
   address: {
-    correspondenceAddress: String,
-    city: String,
-    state: String,
-    country: String,
-    pincode: String
+    correspondenceAddress: { type: String, default: null },
+    city: { type: String, default: null },
+    state: { type: String, default: null },
+    country: { type: String, default: null },
+    pincode: { type: String, default: null }
   },
 
   // 3. Academic Background
-  batch: { type: String, default: '', trim: true, index: true }, // end_year / batch
-  graduationYear: { type: String, default: '' },
-  department: { type: String, default: '', trim: true },
-  degree: { type: String, default: '' },
-  educationalCourse: String, // educational_course
-  educationalInstitute: String, // educational_institute
-  startYear: String, // start_year
-  endYear: String, // end_year
+  regNo: { type: String, default: null, trim: true, index: true },
+  batch: { type: String, default: null, trim: true, index: true }, // end_year / batch
+  graduationYear: { type: String, default: null },
+  department: { type: String, default: null, trim: true },
+  degree: { type: String, default: null },
+  educationalCourse: { type: String, default: null }, // educational_course
+  educationalInstitute: { type: String, default: null }, // educational_institute
+  startYear: { type: String, default: null }, // start_year
+  endYear: { type: String, default: null }, // end_year
+  higherStudies: { type: String, default: null, trim: true }, // higher_studies
 
   // 4. Professional Details & Experience
   professional: {
-    company: String,
-    position: String,
-    experienceYears: Number, // work_experience_years
-    skills: [String], // professional_skills
-    rolesPlayed: String, // roles_played
-    industriesWorkedIn: String // industries_worked_in
+    company: { type: String, default: null },
+    position: { type: String, default: null },
+    experienceYears: { type: Number, default: null }, // work_experience_years
+    skills: { type: [String], default: null }, // professional_skills
+    rolesPlayed: { type: String, default: null }, // roles_played
+    industriesWorkedIn: { type: String, default: null } // industries_worked_in
   },
   socials: {
-    linkedin: String, // linkedin_link
-    facebook: String // facebook_link
+    linkedin: { type: String, default: null }, // linkedin_link
+    facebook: { type: String, default: null } // facebook_link
   },
 
   // 5. Engagement & Contribution Preferences
   contributions: {
-    mentorStudents: { type: Boolean, default: false }, // would_you_like_to_mentor
-    webinarSpeaker: { type: Boolean, default: false }, // would_you_like_to_be_a_volunteer
-    scholarships: { type: Boolean, default: false } // contribute_to_scholarships
+    mentorStudents: { type: Boolean, default: null }, // would_you_like_to_mentor
+    webinarSpeaker: { type: Boolean, default: null }, // would_you_like_to_be_a_volunteer
+    scholarships: { type: Boolean, default: null } // contribute_to_scholarships
   },
 
   // System Tracking & Workflow Attributes

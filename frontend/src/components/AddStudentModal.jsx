@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
 import api from '../services/api';
-import { X, UserPlus, Mail, Lock, Building2, Calendar, Phone, User } from 'lucide-react';
+import { X, UserPlus, Mail, Building2, Calendar, Phone, User } from 'lucide-react';
 
 const DEPARTMENTS = ['CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CIVIL', 'AIDS', 'OTHER'];
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 
-export default function AddStudentModal({ isOpen, onClose, onUserAdded }) {
+export default function AddStudentModal({ isOpen, onClose, onUserAdded, onRefresh }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: '',
     mobile: '',
     department: 'CSE',
     year: '3rd Year'
@@ -36,11 +35,13 @@ export default function AddStudentModal({ isOpen, onClose, onUserAdded }) {
       if (onUserAdded) {
         onUserAdded(res.data.data);
       }
+      if (onRefresh) {
+        onRefresh();
+      }
       onClose();
       setFormData({ 
         name: '', 
         email: '', 
-        password: '', 
         mobile: '', 
         department: 'CSE', 
         year: '3rd Year' 
@@ -171,23 +172,6 @@ export default function AddStudentModal({ isOpen, onClose, onUserAdded }) {
                 onChange={handleChange}
                 placeholder="student@college.edu"
                 className="w-full pl-9 pr-3 py-2 text-xs bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-sky-500 font-medium"
-              />
-            </div>
-          </div>
-
-          {/* Temporary Password */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Temporary Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 text-slate-400 dark:text-slate-500" size={15} />
-              <input
-                type="password"
-                name="password"
-                required
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-xs bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white rounded-lg focus:outline-none focus:border-sky-500"
               />
             </div>
           </div>

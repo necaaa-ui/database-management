@@ -3,7 +3,12 @@ const User = require('../models/User');
 const StudentWallet = require('../models/StudentWallet');
 const PayoutRequest = require('../models/PayoutRequest');
 const { hashPassword } = require('../utils/password');
-const { parseExcelBuffer, parseMasterSheetAlumni } = require('../utils/excelParser');
+const {
+  parseExcelBuffer,
+  parseMasterSheetAlumni,
+  normalizeEmail,
+  normalizePhone
+} = require('../utils/excelParser');
 const { cleanupGarbageRecords } = require('../scripts/cleanupGarbageAlumni');
 
 // Helper to recursively flatten an object for MongoDB $set without overwriting existing data with empty/null/undefined values
@@ -34,7 +39,11 @@ const buildNonDestructivePatch = (data) => {
         }
       } else if (typeof val === 'object') {
         traverse(val, path);
-      } else if (typeof val === 'number' || typeof val === 'boolean') {
+      } else if (typeof val === 'number') {
+        if (!Number.isNaN(val) && val >= 0) {
+          patch[path] = val;
+        }
+      } else if (typeof val === 'boolean') {
         patch[path] = val;
       }
     }
@@ -80,165 +89,208 @@ const uploadMasterSheet = async (req, res) => {
       });
     }
 
-    const processingErrors = [...validationErrors];
-    const duplicateRecords = [];
-
     if (!parsedAlumni || parsedAlumni.length === 0) {
+      const totalEmptyFail = validationErrors.length;
       return res.status(400).json({
         success: false,
         message: 'No valid Alumni records were found in the uploaded file.',
+        sheetName: targetSheetName,
+        totalRows: totalEmptyFail,
+        inserted: 0,
+        updated: 0,
+        inFileDuplicates: 0,
+        databaseDuplicates: 0,
+        failed: totalEmptyFail,
+        auditDetails: {
+          inFile: [],
+          database: [],
+          failed: validationErrors
+        },
         detectedHeaders,
         invalidRows,
         stats: {
-          totalRows: totalRowsScanned || 0,
+          totalRows: totalEmptyFail,
           insertedCount: 0,
           updatedCount: 0,
+          inFileDuplicates: 0,
+          databaseDuplicates: 0,
           duplicateCount: 0,
-          failedCount: validationErrors.length
+          failedCount: totalEmptyFail
         },
         duplicateRecords: [],
         details: {
           detectedHeaders,
           sheetsScanned: sheetNamesScanned,
-          totalRowsScanned,
+          totalRowsScanned: totalEmptyFail,
           validationErrors
         }
       });
     }
 
-    // 1. IN-FILE DEDUPLICATION (File Pre-processing Phase)
-    // Priority: email first, fallback to normalized mobile
-    const activeRecords = [];
-    const emailToActiveMap = new Map();
-    const mobileToActiveMap = new Map();
-    let fileDuplicateCount = 0;
-
-    for (const record of parsedAlumni) {
-      const email = record.email ? String(record.email).trim().toLowerCase() : '';
-      const mobile = (record.mobile && record.mobile.length >= 7) ? String(record.mobile) : '';
-
-      let duplicatePrev = null;
-      let dupKeyType = '';
-
-      if (email && emailToActiveMap.has(email)) {
-        duplicatePrev = emailToActiveMap.get(email);
-        dupKeyType = 'email';
-      } else if (!email && mobile && mobileToActiveMap.has(mobile)) {
-        duplicatePrev = mobileToActiveMap.get(mobile);
-        dupKeyType = 'phone number';
+    // Preload potential existing DB matches once using ONLY valid, non-empty normalized keys
+    const allNormEmails = Array.from(
+      new Set(parsedAlumni.map(r => normalizeEmail(r.email)).filter(Boolean))
+    );
+    const allNormPhones = Array.from(
+      new Set(parsedAlumni.map(r => normalizePhone(r.mobile)).filter(Boolean))
+    );
+    const phoneLookupVariants = new Set();
+    allNormPhones.forEach(p => {
+      phoneLookupVariants.add(p);
+      if (p.length === 10) {
+        phoneLookupVariants.add(`91${p}`);
+        phoneLookupVariants.add(`+91${p}`);
       }
-
-      if (duplicatePrev) {
-        fileDuplicateCount++;
-        duplicateRecords.push({
-          row: duplicatePrev.rowIndex,
-          name: duplicatePrev.name || 'Unknown',
-          identifier: duplicatePrev.email || duplicatePrev.mobile || 'N/A',
-          type: 'IN_FILE_DUPLICATE',
-          reason: `Duplicate ${dupKeyType} inside uploaded file (earlier row skipped)`
-        });
-
-        const prevIdx = activeRecords.findIndex(r => r.rowIndex === duplicatePrev.rowIndex);
-        if (prevIdx !== -1) {
-          activeRecords.splice(prevIdx, 1);
-        }
-
-        if (duplicatePrev.email) emailToActiveMap.delete(duplicatePrev.email.toLowerCase());
-        if (duplicatePrev.mobile) mobileToActiveMap.delete(duplicatePrev.mobile);
-      }
-
-      activeRecords.push(record);
-      if (email) emailToActiveMap.set(email, record);
-      if (mobile) mobileToActiveMap.set(mobile, record);
-    }
-
-    // 2. DATABASE COMPARISON & BATCH PROCESSING
-    const uniqueEmails = Array.from(new Set(activeRecords.map(r => r.email).filter(Boolean)));
-    const uniqueMobiles = Array.from(new Set(activeRecords.map(r => r.mobile).filter(m => m && m.length >= 7)));
-
-    let existingDbRecords = [];
-    if (uniqueEmails.length > 0 || uniqueMobiles.length > 0) {
-      const orConditions = [];
-      if (uniqueEmails.length > 0) orConditions.push({ email: { $in: uniqueEmails } });
-      if (uniqueMobiles.length > 0) orConditions.push({ mobile: { $in: uniqueMobiles } });
-
-      existingDbRecords = await Alumni.find({ $or: orConditions }).lean();
-    }
+    });
 
     const dbEmailMap = new Map();
     const dbMobileMap = new Map();
+    if (allNormEmails.length > 0 || phoneLookupVariants.size > 0) {
+      const dbOr = [];
+      if (allNormEmails.length > 0) dbOr.push({ email: { $in: allNormEmails } });
+      if (phoneLookupVariants.size > 0) dbOr.push({ mobile: { $in: Array.from(phoneLookupVariants) } });
 
-    existingDbRecords.forEach(dbRec => {
-      if (dbRec.email) dbEmailMap.set(String(dbRec.email).trim().toLowerCase(), dbRec);
-      if (dbRec.mobile && !/^0+$/.test(String(dbRec.mobile))) dbMobileMap.set(String(dbRec.mobile), dbRec);
-    });
+      const existingDbRecords = await Alumni.find({ $or: dbOr }).lean();
+      existingDbRecords.forEach(dbRec => {
+        const dbEmail = normalizeEmail(dbRec.email);
+        const dbPhone = normalizePhone(dbRec.mobile);
+        if (dbEmail && !dbEmailMap.has(dbEmail)) dbEmailMap.set(dbEmail, dbRec);
+        if (dbPhone && !dbMobileMap.has(dbPhone)) dbMobileMap.set(dbPhone, dbRec);
+      });
+    }
 
+    // Single-Pass Deduplication & Non-Destructive Upsert Loop
+    // Invariant: totalRows === insertedCount + updatedCount + inFileDuplicates.length + failedRows.length
+    const seenEmails = new Set();
+    const seenPhones = new Set();
     let insertedCount = 0;
     let updatedCount = 0;
-    let dbDuplicateCount = 0;
-    let failedCount = validationErrors.length;
+    const inFileDuplicates = [];
+    const databaseDuplicates = [];
+    const failedRows = validationErrors.map(err => ({
+      row: err.row,
+      alumniName: err.alumniName || err.name || 'Unknown',
+      identityKey: err.email || '—',
+      category: 'Failed',
+      reason: err.reason || 'Validation failed'
+    }));
 
-    for (const record of activeRecords) {
+    for (const record of parsedAlumni) {
       const { rowIndex, ...data } = record;
-      const email = data.email ? String(data.email).trim().toLowerCase() : '';
-      const mobile = (data.mobile && data.mobile.length >= 7) ? String(data.mobile) : '';
+      const normEmail = normalizeEmail(data.email);
+      const normPhone = normalizePhone(data.mobile);
 
-      let existingDb = null;
-      if (email && dbEmailMap.has(email)) {
-        existingDb = dbEmailMap.get(email);
-      } else if (mobile && dbMobileMap.has(mobile)) {
-        existingDb = dbMobileMap.get(mobile);
+      // 1. Genuine In-File Duplicate check (ONLY valid non-null keys; keep first occurrence)
+      const isEmailDup = Boolean(normEmail && seenEmails.has(normEmail));
+      const isPhoneDup = Boolean(normPhone && seenPhones.has(normPhone));
+
+      if (isEmailDup || isPhoneDup) {
+        inFileDuplicates.push({
+          row: rowIndex,
+          alumniName: data.name || 'Unknown',
+          name: data.name || 'Unknown',
+          identityKey: isEmailDup ? normEmail : normPhone,
+          identifier: isEmailDup ? normEmail : normPhone,
+          category: 'In-File Duplicate',
+          type: 'IN_FILE_DUPLICATE',
+          reason: `Duplicate ${isEmailDup ? 'email' : 'phone number'} inside uploaded file (row skipped)`
+        });
+        continue; // Do NOT insert or update DB
       }
+
+      if (normEmail) seenEmails.add(normEmail);
+      if (normPhone) seenPhones.add(normPhone);
+
+      // 2. Database match check (ONLY valid non-null keys)
+      const existingDb =
+        (normEmail && dbEmailMap.get(normEmail)) ||
+        (normPhone && dbMobileMap.get(normPhone)) ||
+        null;
 
       if (existingDb) {
         try {
           const patchData = buildNonDestructivePatch(data);
+          if (normEmail) patchData.email = normEmail;
+          if (normPhone) patchData.mobile = normPhone;
+
           if (Object.keys(patchData).length > 0) {
-            await Alumni.findByIdAndUpdate(existingDb._id, { $set: patchData });
+            await Alumni.updateOne({ _id: existingDb._id }, { $set: patchData });
           }
+
           updatedCount++;
-          dbDuplicateCount++;
-          duplicateRecords.push({
+          databaseDuplicates.push({
             row: rowIndex,
-            name: data.name || 'Unknown',
-            identifier: email || mobile || 'N/A',
+            alumniName: data.name || existingDb.name || 'Unknown',
+            name: data.name || existingDb.name || 'Unknown',
+            identityKey: normEmail || normPhone,
+            identifier: normEmail || normPhone,
+            category: 'Database Duplicate',
             type: 'DATABASE_DUPLICATE',
-            reason: 'Record already exists in system database (data updated)'
+            reason: 'Record already exists in database (non-empty fields updated)'
           });
         } catch (err) {
-          failedCount++;
-          processingErrors.push({ row: rowIndex, email: email || data.name, reason: err.message });
+          failedRows.push({
+            row: rowIndex,
+            alumniName: data.name || 'Unknown',
+            identityKey: normEmail || normPhone || '—',
+            category: 'Failed',
+            reason: err.message || 'Database update failed'
+          });
         }
       } else {
         try {
-          const newDoc = await Alumni.create(data);
+          const created = await Alumni.create({
+            ...data,
+            email: normEmail || null,
+            mobile: normPhone || null
+          });
           insertedCount++;
-          if (email) dbEmailMap.set(email, newDoc.toObject ? newDoc.toObject() : newDoc);
-          if (mobile) dbMobileMap.set(mobile, newDoc.toObject ? newDoc.toObject() : newDoc);
+          const createdObj = created.toObject ? created.toObject() : created;
+          if (normEmail && !dbEmailMap.has(normEmail)) dbEmailMap.set(normEmail, createdObj);
+          if (normPhone && !dbMobileMap.has(normPhone)) dbMobileMap.set(normPhone, createdObj);
         } catch (err) {
-          failedCount++;
-          processingErrors.push({ row: rowIndex, email: email || data.name, reason: err.message });
+          failedRows.push({
+            row: rowIndex,
+            alumniName: data.name || 'Unknown',
+            identityKey: normEmail || normPhone || '—',
+            category: 'Failed',
+            reason: err.message || 'Database insert failed'
+          });
         }
       }
     }
 
-    duplicateRecords.sort((a, b) => (a.row || 0) - (b.row || 0));
-
-    const totalRows = totalRowsScanned || (parsedAlumni.length + validationErrors.length);
-    const totalDuplicates = fileDuplicateCount + dbDuplicateCount;
+    const totalRows = parsedAlumni.length + validationErrors.length;
+    const inFileDupCount = inFileDuplicates.length;
+    const dbDupCount = databaseDuplicates.length;
+    const failedCount = failedRows.length;
 
     return res.status(200).json({
       success: true,
-      message: `Master Sheet Data Ingestion Complete! Inserted ${insertedCount} new records, updated ${updatedCount} existing records, handled ${totalDuplicates} duplicates.`,
+      message: `Master Sheet Ingestion Complete! Inserted ${insertedCount} new, updated ${updatedCount} existing, skipped ${inFileDupCount} in-file duplicates.`,
+      sheetName: targetSheetName,
+      totalRows,
+      inserted: insertedCount,
+      updated: updatedCount,
+      inFileDuplicates: inFileDupCount,
+      databaseDuplicates: dbDupCount,
+      failed: failedCount,
+      auditDetails: {
+        inFile: inFileDuplicates,
+        database: databaseDuplicates,
+        failed: failedRows
+      },
       stats: {
         totalRows,
         insertedCount,
         updatedCount,
-        duplicateCount: totalDuplicates,
+        inFileDuplicates: inFileDupCount,
+        databaseDuplicates: dbDupCount,
+        duplicateCount: inFileDupCount,
         failedCount
       },
-      duplicateRecords,
-      invalidRows: processingErrors,
+      duplicateRecords: [...inFileDuplicates, ...databaseDuplicates],
+      invalidRows: failedRows,
       detectedHeaders,
       summary: {
         totalSheetsScanned: sheetNamesScanned.length,
@@ -249,10 +301,13 @@ const uploadMasterSheet = async (req, res) => {
         totalAlumniParsed: parsedAlumni.length,
         insertedCount,
         updatedCount,
-        duplicateCount: totalDuplicates,
-        skippedCount: failedCount,
-        errorCount: processingErrors.length,
-        errors: processingErrors
+        inFileDuplicates: inFileDupCount,
+        databaseDuplicates: dbDupCount,
+        duplicateCount: inFileDupCount,
+        skippedCount: inFileDupCount,
+        failedCount,
+        errorCount: failedCount,
+        errors: failedRows
       }
     });
   } catch (error) {
@@ -383,20 +438,20 @@ const createUser = async (req, res) => {
   try {
     const { name, email, password, role, department, assignedBatch, mobile } = req.body;
 
-    if (!name || !email || !password || !role) {
-      return res.status(400).json({ success: false, message: 'Please fill all required user fields' });
+    if (!name || !email || !role) {
+      return res.status(400).json({ success: false, message: 'Name, email, and role are required' });
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase() });
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) {
       return res.status(400).json({ success: false, message: 'User with this email already exists' });
     }
 
-    const hashedPassword = await hashPassword(String(password));
+    const hashedPassword = password ? await hashPassword(String(password)) : null;
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: String(name).trim(),
+      email: email.toLowerCase().trim(),
       password: hashedPassword,
       role,
       mobile: mobile || '+910000000000',
@@ -489,10 +544,10 @@ const createStudentCoordinator = async (req, res) => {
   try {
     const { name, email, password, mobile, department, year } = req.body;
 
-    if (!name || !email || !password || !mobile || !department || !year) {
+    if (!name || !email || !mobile || !department || !year) {
       return res.status(400).json({ 
         success: false, 
-        message: 'Name, email, password, mobile number, department, and year are required.' 
+        message: 'Name, email, mobile number, department, and year are required.' 
       });
     }
 
@@ -510,7 +565,7 @@ const createStudentCoordinator = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
     }
 
-    const hashedPassword = await hashPassword(String(password));
+    const hashedPassword = password ? await hashPassword(String(password)) : null;
 
     const userId = req.user?._id || req.user?.id;
 
