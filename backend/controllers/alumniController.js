@@ -388,22 +388,75 @@ const updateData = async (req, res) => {
     if (resolvedLinkedin !== undefined) alumni.socials.linkedin = cleanOpt(resolvedLinkedin);
     if (resolvedFacebook !== undefined) alumni.socials.facebook = cleanOpt(resolvedFacebook);
 
+    const parseBoolOpt = (val) => {
+      if (val === undefined) return undefined;
+      if (val === null || val === '') return null;
+      if (typeof val === 'boolean') return val;
+      const lower = String(val).trim().toLowerCase();
+      if (lower === 'true' || lower === 'yes' || lower === '1') return true;
+      if (lower === 'false' || lower === 'no' || lower === '0') return false;
+      return null;
+    };
+
     // 5. Engagement & Contribution Preferences
     if (!alumni.contributions) alumni.contributions = {};
     const mentor = wouldYouLikeToMentor !== undefined
       ? wouldYouLikeToMentor
       : (mentorStudents !== undefined ? mentorStudents : contribObj.mentorStudents);
-    if (mentor !== undefined) alumni.contributions.mentorStudents = mentor === null ? null : Boolean(mentor);
+    const parsedMentor = parseBoolOpt(mentor);
+    if (parsedMentor !== undefined) alumni.contributions.mentorStudents = parsedMentor;
 
     const volunteer = wouldYouLikeToBeAVolunteer !== undefined
       ? wouldYouLikeToBeAVolunteer
       : (webinarSpeaker !== undefined ? webinarSpeaker : contribObj.webinarSpeaker);
-    if (volunteer !== undefined) alumni.contributions.webinarSpeaker = volunteer === null ? null : Boolean(volunteer);
+    const parsedVolunteer = parseBoolOpt(volunteer);
+    if (parsedVolunteer !== undefined) alumni.contributions.webinarSpeaker = parsedVolunteer;
 
     const schol = contributeToScholarships !== undefined
       ? contributeToScholarships
       : (scholarships !== undefined ? scholarships : contribObj.scholarships);
-    if (schol !== undefined) alumni.contributions.scholarships = schol === null ? null : Boolean(schol);
+    const parsedSchol = parseBoolOpt(schol);
+    if (parsedSchol !== undefined) alumni.contributions.scholarships = parsedSchol;
+
+    // Enforce all required verification fields before advancing to SUBMITTED_BY_STUDENT
+    const hasText = (v) => v !== null && v !== undefined && String(v).trim().length > 0;
+    const missingForVerification = [];
+    if (!hasText(alumni.name)) missingForVerification.push('Alumni Name');
+    if (!hasText(alumni.mobile)) missingForVerification.push('Contact Number');
+    if (!hasText(alumni.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(alumni.email).trim())) {
+      missingForVerification.push('Valid Email ID');
+    }
+    if (!hasText(alumni.startYear)) missingForVerification.push('Course Starting Year');
+    if (!hasText(alumni.endYear || alumni.batch)) missingForVerification.push('Course Completion Year');
+    if (!hasText(alumni.department)) missingForVerification.push('Branch / Dept');
+    if (!hasText(alumni.professional?.company)) missingForVerification.push('Name of the Organization');
+    if (!hasText(alumni.address?.correspondenceAddress)) missingForVerification.push('Organization / Correspondence Address');
+    if (!hasText(alumni.professional?.position)) missingForVerification.push('Designation / Role');
+    if (!Array.isArray(alumni.professional?.skills) || alumni.professional.skills.length === 0) {
+      missingForVerification.push('Professional Skills');
+    }
+    if (!hasText(alumni.currentLocation)) missingForVerification.push('Residence Location');
+    if (!hasText(alumni.homeTown)) missingForVerification.push('Home Town');
+    if (typeof alumni.contributions?.webinarSpeaker !== 'boolean') {
+      missingForVerification.push('Would you like to be a Webinar Speaker');
+    }
+    if (typeof alumni.contributions?.mentorStudents !== 'boolean') {
+      missingForVerification.push('Would you like to Mentor the Student');
+    }
+    if (typeof alumni.contributions?.scholarships !== 'boolean') {
+      missingForVerification.push('Do you need to know more about the Scholarship Activities');
+    }
+    if (!hasText(alumni.socials?.linkedin)) {
+      missingForVerification.push('LinkedIn Profile (or Nil)');
+    }
+
+    if (submitForVerification && missingForVerification.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot submit for verification. Missing required field(s): ${missingForVerification.join(', ')}`,
+        missingFields: missingForVerification
+      });
+    }
 
     // Workflow Audit Metadata
     if (contactStatus) alumni.contactStatus = contactStatus;
@@ -420,7 +473,7 @@ const updateData = async (req, res) => {
       });
     }
 
-    if (submitForVerification || contactStatus === 'REACHED_COMPLETE') {
+    if (submitForVerification || (contactStatus === 'REACHED_COMPLETE' && missingForVerification.length === 0)) {
       alumni.verificationStage = 'SUBMITTED_BY_STUDENT';
       alumni.submittedAt = new Date();
     }
@@ -828,11 +881,14 @@ const getStudentWallet = async (req, res) => {
     const withdrawnAmount = wallet.withdrawnAmount || 0;
     const currentBalance = Math.max(0, totalEarnedAmount - withdrawnAmount);
 
-    // 3. Check pending request
+    // 3. Check pending Head-Officer-forwarded request
     const pendingRequest = await PayoutRequest.findOne({
       student: studentId,
+      forwardedByHeadOfficer: { $ne: null },
       status: 'PENDING'
-    });
+    })
+      .populate('forwardedByHeadOfficer', 'name email')
+      .lean();
 
     // 4. Cooldown calculation (90 days / 3 months)
     const COOLDOWN_DAYS = 90;
@@ -849,9 +905,14 @@ const getStudentWallet = async (req, res) => {
       }
     }
 
-    // 5. Fetch payout history
-    const history = await PayoutRequest.find({ student: studentId })
-      .sort({ createdAt: -1 })
+    // 5. Fetch payout history (only Head-Officer-forwarded requests)
+    const history = await PayoutRequest.find({
+      student: studentId,
+      forwardedByHeadOfficer: { $ne: null }
+    })
+      .populate('forwardedByHeadOfficer', 'name email')
+      .populate('processedByAdmin', 'name email')
+      .sort({ forwardedAt: -1, createdAt: -1 })
       .lean();
 
     return res.json({
@@ -876,93 +937,14 @@ const getStudentWallet = async (req, res) => {
   }
 };
 
-// @desc    Request Cheque Validation Payout (Subject to 90-day cooldown & positive balance)
+// @desc    Direct student claim disabled — payouts are reviewed and forwarded by Head Officer
 // @route   POST /api/student/request-cheque-payout
 // @access  Private (Student Coordinator)
 const requestChequePayout = async (req, res) => {
-  try {
-    const studentId = req.user.id || req.user._id;
-
-    // 1. Calculate count & earned amount
-    const verifiedCount = await Alumni.countDocuments({
-      verificationStage: 'ADMIN_APPROVED',
-      $or: [
-        { assignedTo: studentId },
-        { lastUpdatedByStudent: studentId }
-      ]
-    });
-
-    const ratePerRecord = 10;
-    const totalEarnedAmount = verifiedCount * ratePerRecord;
-
-    let wallet = await StudentWallet.findOne({ student: studentId });
-    if (!wallet) {
-      wallet = await StudentWallet.create({
-        student: studentId,
-        totalEarnedAmount,
-        withdrawnAmount: 0,
-        lastPayoutRequestAt: null
-      });
-    }
-
-    const currentBalance = Math.max(0, totalEarnedAmount - wallet.withdrawnAmount);
-
-    if (currentBalance <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Insufficient balance for payout request. You need ADMIN_APPROVED alumni records.'
-      });
-    }
-
-    // 2. Check existing pending request
-    const existingPending = await PayoutRequest.findOne({
-      student: studentId,
-      status: 'PENDING'
-    });
-
-    if (existingPending) {
-      return res.status(400).json({
-        success: false,
-        message: 'A cheque validation request is already pending Admin approval.'
-      });
-    }
-
-    // 3. Check 90-day cooldown
-    const COOLDOWN_DAYS = 90;
-    if (wallet.lastPayoutRequestAt) {
-      const diffTime = Date.now() - new Date(wallet.lastPayoutRequestAt).getTime();
-      const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-      
-      if (diffDays < COOLDOWN_DAYS) {
-        const remaining = COOLDOWN_DAYS - diffDays;
-        return res.status(400).json({
-          success: false,
-          message: `Payout request unavailable. Next request available in ${remaining} day(s) (3-month cycle rule).`
-        });
-      }
-    }
-
-    // 4. Insert PayoutRequest & update lastPayoutRequestAt
-    const payoutRequest = await PayoutRequest.create({
-      student: studentId,
-      requestedAmount: currentBalance,
-      verifiedRecordsCount: verifiedCount,
-      status: 'PENDING',
-      requestDate: new Date()
-    });
-
-    wallet.lastPayoutRequestAt = new Date();
-    await wallet.save();
-
-    return res.status(201).json({
-      success: true,
-      message: `Cheque validation request submitted for ₹${currentBalance} (${verifiedCount} verified records)!`,
-      data: payoutRequest
-    });
-  } catch (error) {
-    console.error('Error submitting payout request:', error);
-    return res.status(500).json({ success: false, message: 'Failed to submit payout request', error: error.message });
-  }
+  return res.status(403).json({
+    success: false,
+    message: 'Direct student payout claims are disabled. Your Head Officer reviews verified records and forwards eligible payouts to Admin.'
+  });
 };
 
 module.exports = {

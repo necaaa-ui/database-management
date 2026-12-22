@@ -604,15 +604,16 @@ const createStudentCoordinator = async (req, res) => {
   }
 };
 
-// @desc    Get All Student Cheque Validation Payout Requests
+// @desc    Get Head-Officer-Forwarded Student Cheque Validation Payout Requests
 // @route   GET /api/admin/payout-requests
 // @access  Private (Admin)
 const getPayoutRequests = async (req, res) => {
   try {
-    const requests = await PayoutRequest.find()
+    const requests = await PayoutRequest.find({ forwardedByHeadOfficer: { $ne: null } })
       .populate('student', 'name email department mobile year')
+      .populate('forwardedByHeadOfficer', 'name email department')
       .populate('processedByAdmin', 'name email')
-      .sort({ createdAt: -1 })
+      .sort({ forwardedAt: -1, createdAt: -1 })
       .lean();
 
     return res.json({

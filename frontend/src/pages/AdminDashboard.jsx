@@ -622,10 +622,10 @@ const AdminDashboard = () => {
             <div>
               <h3 className="text-base font-bold font-display text-slate-900 dark:text-white flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                <span>Student Coordinator Incentive & Cheque Payout Requests</span>
+                <span>Head-Officer Forwarded Incentive Payout Requests</span>
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                Validate student balance redemptions based on verified admin-approved alumni records (Rate: ₹10 / record, 90-day cooldown).
+                Only student incentive payouts confirmed and forwarded by a Head Officer appear here for Admin cheque approval or rejection (Rate: ₹10 / Admin-approved record).
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700 tabular-nums">
@@ -640,9 +640,10 @@ const AdminDashboard = () => {
                   <tr>
                     <th className="py-3.5 px-4">Student Coordinator</th>
                     <th className="py-3.5 px-4">Department / Year</th>
+                    <th className="py-3.5 px-4">Forwarded By</th>
                     <th className="py-3.5 px-4">Verified Records</th>
-                    <th className="py-3.5 px-4">Requested Amount</th>
-                    <th className="py-3.5 px-4">Request Date</th>
+                    <th className="py-3.5 px-4">Forwarded Amount</th>
+                    <th className="py-3.5 px-4">Forwarded Date</th>
                     <th className="py-3.5 px-4">Status</th>
                     <th className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
@@ -650,8 +651,8 @@ const AdminDashboard = () => {
                 <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
                   {payoutRequests.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-slate-500 dark:text-slate-400 italic">
-                        No cheque payout requests found.
+                      <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400 italic">
+                        No Head-Officer-forwarded payout requests found.
                       </td>
                     </tr>
                   ) : (
@@ -664,6 +665,14 @@ const AdminDashboard = () => {
                         <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
                           {req.student?.department || 'N/A'} {req.student?.year ? `(${req.student.year} Year)` : ''}
                         </td>
+                        <td className="py-3.5 px-4 font-medium text-slate-800 dark:text-slate-200">
+                          <div>{req.forwardedByHeadOfficer?.name || 'Head Officer'}</div>
+                          {req.headOfficerNotes && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 italic max-w-[180px] truncate" title={req.headOfficerNotes}>
+                              &ldquo;{req.headOfficerNotes}&rdquo;
+                            </div>
+                          )}
+                        </td>
                         <td className="py-3.5 px-4 font-bold text-[#7C3AED] dark:text-purple-400 tabular-nums">
                           {req.verifiedRecordsCount} records
                         </td>
@@ -671,7 +680,7 @@ const AdminDashboard = () => {
                           ₹{req.requestedAmount}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-slate-700 dark:text-slate-300 tabular-nums">
-                          {req.requestDate ? new Date(req.requestDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
+                          {(req.forwardedAt || req.requestDate) ? new Date(req.forwardedAt || req.requestDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
                         </td>
                         <td className="py-3.5 px-4">
                           {req.status === 'PENDING' && (

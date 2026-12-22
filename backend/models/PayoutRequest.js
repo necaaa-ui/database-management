@@ -20,6 +20,20 @@ const payoutRequestSchema = new mongoose.Schema({
     default: Date.now,
     index: true
   },
+  forwardedByHeadOfficer: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true
+  },
+  forwardedAt: {
+    type: Date,
+    default: null
+  },
+  headOfficerNotes: {
+    type: String,
+    default: ''
+  },
   status: {
     type: String,
     enum: ['PENDING', 'APPROVED_CHEQUE_ISSUED', 'REJECTED'],

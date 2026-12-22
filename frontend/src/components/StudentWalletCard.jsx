@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
-import { Wallet, IndianRupee, Clock, CheckCircle2, AlertCircle, ShieldCheck, RefreshCw, FileText, ArrowRight, X } from 'lucide-react';
+import { Wallet, Clock, CheckCircle2, AlertCircle, ShieldCheck, RefreshCw, FileText } from 'lucide-react';
 
 const StudentWalletCard = () => {
   const [walletData, setWalletData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [requesting, setRequesting] = useState(false);
   const [actionMessage, setActionMessage] = useState(null);
 
   const fetchWallet = async () => {
@@ -26,6 +24,7 @@ const StudentWalletCard = () => {
       setLoading(false);
     } catch (error) {
       console.error('Error fetching student wallet:', error);
+      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to load wallet details' });
       setLoading(false);
     }
   };
@@ -33,30 +32,6 @@ const StudentWalletCard = () => {
   useEffect(() => {
     fetchWallet();
   }, []);
-
-  const handleRequestPayout = async () => {
-    setRequesting(true);
-    setActionMessage(null);
-    try {
-      let res;
-      try {
-        res = await api.post('/student/request-cheque-payout');
-      } catch (err1) {
-        if (err1.response && err1.response.status === 404) {
-          res = await api.post('/alumni/request-cheque-payout');
-        } else {
-          throw err1;
-        }
-      }
-      setActionMessage({ type: 'success', text: res.data.message || 'Cheque validation request submitted successfully!' });
-      setIsModalOpen(false);
-      setRequesting(false);
-      fetchWallet();
-    } catch (error) {
-      setRequesting(false);
-      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Payout request failed' });
-    }
-  };
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -95,14 +70,12 @@ const StudentWalletCard = () => {
 
   const {
     verifiedCount = 0,
-    ratePerRecord = 10,
     totalEarnedAmount = 0,
     withdrawnAmount = 0,
     currentBalance = 0,
     lastPayoutRequestAt,
-    isEligibleForPayout,
-    daysRemainingInCooldown = 0,
     pendingRequest = false,
+    pendingRequestData = null,
     history = []
   } = walletData || {};
 
@@ -172,45 +145,39 @@ const StudentWalletCard = () => {
             </div>
           </div>
 
-          {/* Cheque Payout Claim Action Section */}
+          {/* Payout Review Status Strip (Initiated by Head Officer -> Admin Approval) */}
           <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            
             {pendingRequest ? (
-              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>Request Pending Admin Cheque Initiation</span>
+                  <span>
+                    Forwarded by Head Officer
+                    {pendingRequestData?.forwardedByHeadOfficer?.name ? ` (${pendingRequestData.forwardedByHeadOfficer.name})` : ''}
+                    {' — '}Pending Admin Cheque Initiation
+                  </span>
                 </div>
-                <span className="text-[11px] bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded font-mono">Under Review</span>
-              </div>
-            ) : daysRemainingInCooldown > 0 ? (
-              <div className="space-y-2">
-                <button
-                  disabled
-                  className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  <Clock className="w-4 h-4" />
-                  <span>Request Cheque Validation (Locked)</span>
-                </button>
-                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold text-center bg-amber-50 dark:bg-amber-950/30 p-2 rounded-lg border border-amber-200 dark:border-amber-800">
-                  Next cheque validation request available in <strong>{daysRemainingInCooldown} day(s)</strong> (3-month cycle rule).
-                </p>
+                <span className="text-[11px] bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded font-mono">
+                  Under Admin Review
+                </span>
               </div>
             ) : currentBalance > 0 ? (
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="w-full py-3 px-4 rounded-xl text-xs font-extrabold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm shadow-purple-600/20 transition-all flex items-center justify-center gap-2"
-              >
-                <IndianRupee className="w-4 h-4 text-emerald-400" />
-                <span>Request Cheque Validation (Claim ₹{currentBalance})</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="p-3.5 rounded-xl bg-violet-50 dark:bg-purple-950/30 border border-violet-200 dark:border-purple-800 text-violet-900 dark:text-purple-200 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#7C3AED] dark:text-purple-400 shrink-0" />
+                  <span>
+                    Eligible balance of <strong>₹{currentBalance}</strong> is awaiting Head Officer confirmation & forwarding to Admin.
+                  </span>
+                </div>
+                <span className="text-[11px] bg-violet-100 dark:bg-purple-900/60 text-[#7C3AED] dark:text-purple-300 px-2 py-0.5 rounded font-semibold">
+                  Awaiting Head Officer Forward
+                </span>
+              </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs text-center font-medium">
                 No redeemable balance available. Earn ₹10 per record when Admin grants final approval.
               </div>
             )}
-
           </div>
 
         </div>
@@ -233,17 +200,17 @@ const StudentWalletCard = () => {
             </li>
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-              <span><strong>3-Month Cycle Rule:</strong> Payout requests can only be initiated once every 90 days (3 months).</span>
+              <span><strong>Head Officer Verification:</strong> Head Officer reviews your verified alumni records and forwards eligible payouts to Admin.</span>
             </li>
             <li className="flex items-start gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500 mt-1.5 shrink-0" />
-              <span><strong>Cheque Dispatches:</strong> Payout claims are processed as physical institutional cheques issued by Admin.</span>
+              <span><strong>Cheque Dispatches:</strong> Forwarded payouts are reviewed and approved or rejected by Admin for institutional cheque issuance.</span>
             </li>
           </ul>
 
           {lastPayoutRequestAt && (
             <div className="pt-3 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
-              Last Claim Date: <strong className="text-slate-800 dark:text-slate-200 font-mono">{new Date(lastPayoutRequestAt).toLocaleDateString()}</strong>
+              Last Forwarded Date: <strong className="text-slate-800 dark:text-slate-200 font-mono">{new Date(lastPayoutRequestAt).toLocaleDateString()}</strong>
             </div>
           )}
         </div>
@@ -263,31 +230,35 @@ const StudentWalletCard = () => {
           <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
             <thead className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold text-[11px] border-b border-slate-200 dark:border-slate-700 uppercase">
               <tr>
-                <th className="py-3.5 px-4">Request Date</th>
+                <th className="py-3.5 px-4">Forwarded Date</th>
+                <th className="py-3.5 px-4">Forwarded By</th>
                 <th className="py-3.5 px-4">Verified Records</th>
-                <th className="py-3.5 px-4">Claimed Amount</th>
+                <th className="py-3.5 px-4">Forwarded Amount</th>
                 <th className="py-3.5 px-4">Cheque Status</th>
-                <th className="py-3.5 px-4">Admin Remarks</th>
+                <th className="py-3.5 px-4">Remarks</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {history.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400 italic">
-                    No previous cheque payout requests found.
+                  <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400 italic">
+                    No payouts forwarded by Head Officer yet.
                   </td>
                 </tr>
               ) : (
                 history.map((reqItem) => (
                   <tr key={reqItem._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className="py-3.5 px-4 font-mono font-medium text-slate-800 dark:text-slate-200">
-                      {new Date(reqItem.requestDate).toLocaleDateString(undefined, {
+                      {new Date(reqItem.forwardedAt || reqItem.requestDate).toLocaleDateString(undefined, {
                         year: 'numeric',
                         month: 'short',
                         day: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit'
                       })}
+                    </td>
+                    <td className="py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                      {reqItem.forwardedByHeadOfficer?.name || 'Head Officer'}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                       {reqItem.verifiedRecordsCount} records
@@ -299,7 +270,7 @@ const StudentWalletCard = () => {
                       {getStatusBadge(reqItem.status)}
                     </td>
                     <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400 italic">
-                      {reqItem.adminNotes || '—'}
+                      {reqItem.adminNotes || reqItem.headOfficerNotes || '—'}
                     </td>
                   </tr>
                 ))
@@ -308,68 +279,6 @@ const StudentWalletCard = () => {
           </table>
         </div>
       </div>
-
-      {/* Confirmation Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#151D2F] w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col">
-            
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Confirm Cheque Validation Request</h3>
-              </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 text-xs">
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400 font-medium">
-                  <span>Verified Alumni Count:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">{verifiedCount} records</span>
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400 font-medium">
-                  <span>Rate per Record:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">₹10 INR</span>
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400 font-medium">
-                  <span>Previously Withdrawn:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">₹{withdrawnAmount}</span>
-                </div>
-                <div className="pt-2 border-t border-slate-300 dark:border-slate-700 flex justify-between font-extrabold text-sm text-slate-900 dark:text-white">
-                  <span>Claimable Amount:</span>
-                  <span className="text-emerald-700 dark:text-emerald-400">₹{currentBalance} INR</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-medium">
-                ⚠️ <strong>Note:</strong> Triggering this payout request will lock subsequent claims for a 3-month (90-day) cooldown period.
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRequestPayout}
-                  disabled={requesting}
-                  className="px-5 py-2 rounded-lg text-xs font-extrabold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm shadow-purple-600/20 disabled:opacity-50"
-                >
-                  {requesting ? 'Submitting Claim...' : 'Confirm & Send Request'}
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );

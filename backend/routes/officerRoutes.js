@@ -7,7 +7,9 @@ const {
   getInactiveStudents, 
   getAlumniDiff, 
   requestStudentRevision,
-  rejectVerification
+  rejectVerification,
+  getStudentIncentives,
+  forwardStudentPayout
 } = require('../controllers/officerController');
 
 // Back Officer Verification & Diff Endpoints
@@ -28,5 +30,7 @@ router.post('/:id/reject', protect, authorize('CHAMBER_BACK_OFFICER', 'BACK_OFFI
 // Head Officer Portal Endpoints
 router.post('/send-reminder', protect, authorize('HEAD_OFFICER', 'ADMIN'), sendReminder);
 router.get('/inactive-students', protect, authorize('HEAD_OFFICER', 'STAFF_COORDINATOR', 'ADMIN'), getInactiveStudents);
+router.get('/student-incentives', protect, authorize('HEAD_OFFICER', 'ADMIN'), getStudentIncentives);
+router.post('/forward-payout', protect, authorize('HEAD_OFFICER'), forwardStudentPayout);
 
 module.exports = router;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '../services/api';
 import { 
   X, User, Phone, Mail, MapPin, Briefcase, GraduationCap, 
@@ -54,16 +54,53 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
     linkedin: '',
     facebook: '',
 
-    // 5. Engagement & Outreach Status
-    wouldYouLikeToMentor: false,
-    wouldYouLikeToBeAVolunteer: false,
-    contributeToScholarships: false,
+    // 5. Engagement & Outreach Status (null = not yet answered)
+    wouldYouLikeToMentor: null,
+    wouldYouLikeToBeAVolunteer: null,
+    contributeToScholarships: null,
     contactStatus: 'NOT_ATTEMPTED',
     callOutcome: 'ATTENDED',
     verificationRemarks: ''
   });
 
   const [originalRecord, setOriginalRecord] = useState(null);
+
+  const missingRequiredFields = useMemo(() => {
+    const missing = [];
+    const hasVal = (v) => v !== null && v !== undefined && String(v).trim().length > 0;
+    const isValidEmail = (v) => hasVal(v) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());
+
+    if (!hasVal(formData.name)) missing.push({ key: 'name', label: 'Alumni Name', tab: 'personal' });
+    if (!hasVal(formData.mobile)) missing.push({ key: 'mobile', label: 'Contact Number', tab: 'personal' });
+    if (!isValidEmail(formData.email)) missing.push({ key: 'email', label: 'Email ID', tab: 'personal' });
+
+    if (!hasVal(formData.currentLocation)) missing.push({ key: 'currentLocation', label: 'Residence Location', tab: 'location' });
+    if (!hasVal(formData.homeTown)) missing.push({ key: 'homeTown', label: 'Home Town', tab: 'location' });
+    if (!hasVal(formData.correspondenceAddress)) missing.push({ key: 'correspondenceAddress', label: 'Organization / Correspondence Address', tab: 'location' });
+
+    if (!hasVal(formData.department)) missing.push({ key: 'department', label: 'Branch / Dept', tab: 'academics' });
+    if (!hasVal(formData.startYear)) missing.push({ key: 'startYear', label: 'Course Starting Year', tab: 'academics' });
+    if (!hasVal(formData.endYear || formData.batch)) missing.push({ key: 'endYear', label: 'Course Completion Year', tab: 'academics' });
+
+    if (!hasVal(formData.company)) missing.push({ key: 'company', label: 'Name of the Organization', tab: 'professional' });
+    if (!hasVal(formData.position)) missing.push({ key: 'position', label: 'Designation / Role', tab: 'professional' });
+    if (!hasVal(formData.skills)) missing.push({ key: 'skills', label: 'Professional Skills', tab: 'professional' });
+    if (!hasVal(formData.linkedin)) missing.push({ key: 'linkedin', label: 'LinkedIn Profile (or Nil)', tab: 'professional' });
+
+    if (typeof formData.wouldYouLikeToBeAVolunteer !== 'boolean') missing.push({ key: 'wouldYouLikeToBeAVolunteer', label: 'Webinar Speaker', tab: 'engagement' });
+    if (typeof formData.wouldYouLikeToMentor !== 'boolean') missing.push({ key: 'wouldYouLikeToMentor', label: 'Mentor Student', tab: 'engagement' });
+    if (typeof formData.contributeToScholarships !== 'boolean') missing.push({ key: 'contributeToScholarships', label: 'Scholarship Activities', tab: 'engagement' });
+
+    return missing;
+  }, [formData]);
+
+  const missingByTab = useMemo(() => {
+    const counts = { personal: 0, location: 0, academics: 0, professional: 0, engagement: 0 };
+    missingRequiredFields.forEach((f) => {
+      counts[f.tab] = (counts[f.tab] || 0) + 1;
+    });
+    return counts;
+  }, [missingRequiredFields]);
 
   useEffect(() => {
     if (isOpen && alumniId) {
@@ -120,10 +157,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
         linkedin: data.socials?.linkedin || '',
         facebook: data.socials?.facebook || '',
 
-        // 5. Engagement & Outreach
-        wouldYouLikeToMentor: data.contributions?.mentorStudents || false,
-        wouldYouLikeToBeAVolunteer: data.contributions?.webinarSpeaker || false,
-        contributeToScholarships: data.contributions?.scholarships || false,
+        // 5. Engagement & Outreach (keep null when unanswered so student must choose Yes/No)
+        wouldYouLikeToMentor: typeof data.contributions?.mentorStudents === 'boolean' ? data.contributions.mentorStudents : null,
+        wouldYouLikeToBeAVolunteer: typeof data.contributions?.webinarSpeaker === 'boolean' ? data.contributions.webinarSpeaker : null,
+        contributeToScholarships: typeof data.contributions?.scholarships === 'boolean' ? data.contributions.scholarships : null,
         contactStatus: data.contactStatus || 'NOT_ATTEMPTED',
         callOutcome: 'ATTENDED',
         verificationRemarks: ''
@@ -143,13 +180,22 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
   const handleSubmit = async (submitForVerification = false) => {
     // Form Validation
     if (!formData.name.trim()) {
-      setStatusMessage({ type: 'error', text: 'Name is required' });
+      setStatusMessage({ type: 'error', text: 'Alumni Name is required' });
       setActiveTab('personal');
       return;
     }
-    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setStatusMessage({ type: 'error', text: 'Invalid Email format' });
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      setStatusMessage({ type: 'error', text: 'Invalid Email ID format' });
       setActiveTab('personal');
+      return;
+    }
+    if (submitForVerification && missingRequiredFields.length > 0) {
+      const firstMissing = missingRequiredFields[0];
+      setActiveTab(firstMissing.tab);
+      setStatusMessage({
+        type: 'error',
+        text: `Please fill all required fields before submitting for verification. Missing: ${missingRequiredFields.map(f => f.label).join(', ')}`
+      });
       return;
     }
 
@@ -263,6 +309,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           >
             <User className="w-3.5 h-3.5" />
             <span>1. Personal Info</span>
+            {missingByTab.personal > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                {missingByTab.personal}
+              </span>
+            )}
           </button>
 
           <button
@@ -273,6 +324,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           >
             <MapPin className="w-3.5 h-3.5" />
             <span>2. Location & Address</span>
+            {missingByTab.location > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                {missingByTab.location}
+              </span>
+            )}
           </button>
 
           <button
@@ -283,6 +339,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           >
             <GraduationCap className="w-3.5 h-3.5" />
             <span>3. Academic Background</span>
+            {missingByTab.academics > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                {missingByTab.academics}
+              </span>
+            )}
           </button>
 
           <button
@@ -293,6 +354,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           >
             <Briefcase className="w-3.5 h-3.5" />
             <span>4. Professional Details</span>
+            {missingByTab.professional > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                {missingByTab.professional}
+              </span>
+            )}
           </button>
 
           <button
@@ -303,6 +369,11 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           >
             <HeartHandshake className="w-3.5 h-3.5" />
             <span>5. Engagement & Status</span>
+            {missingByTab.engagement > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                {missingByTab.engagement}
+              </span>
+            )}
           </button>
         </div>
 
@@ -352,7 +423,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Name (Full Name) *</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Alumni Name *</label>
                     <input
                       type="text"
                       required
@@ -377,7 +448,7 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Mobile Phone No. *</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Contact Number *</label>
                     <input
                       type="text"
                       required
@@ -399,9 +470,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Email Address</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Email ID *</label>
                     <input
                       type="email"
+                      required
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
                       placeholder="alumni@example.com"
@@ -428,9 +500,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Current Location</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Residence Location *</label>
                     <input
                       type="text"
+                      required
                       value={formData.currentLocation}
                       onChange={(e) => handleInputChange('currentLocation', e.target.value)}
                       placeholder="e.g. Bangalore, Karnataka"
@@ -439,9 +512,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Home Town</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Home Town *</label>
                     <input
                       type="text"
+                      required
                       value={formData.homeTown}
                       onChange={(e) => handleInputChange('homeTown', e.target.value)}
                       placeholder="e.g. Madurai"
@@ -472,12 +546,13 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Correspondence Address</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Organization / Correspondence Address *</label>
                     <input
                       type="text"
+                      required
                       value={formData.correspondenceAddress}
                       onChange={(e) => handleInputChange('correspondenceAddress', e.target.value)}
-                      placeholder="Street, Flat No, Building..."
+                      placeholder="Organization or postal street address..."
                       className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
@@ -542,13 +617,13 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Department</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Branch / Dept *</label>
                     <select
                       value={formData.department}
                       onChange={(e) => handleInputChange('department', e.target.value)}
                       className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED] cursor-pointer"
                     >
-                      <option value="" className="dark:bg-[#1E293B]">Select Department</option>
+                      <option value="" className="dark:bg-[#1E293B]">Select Branch / Dept</option>
                       <option value="CSE" className="dark:bg-[#1E293B]">CSE</option>
                       <option value="IT" className="dark:bg-[#1E293B]">IT</option>
                       <option value="ECE" className="dark:bg-[#1E293B]">ECE</option>
@@ -561,26 +636,28 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Start Year</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Course Starting Year *</label>
                     <input
                       type="text"
+                      required
                       value={formData.startYear}
                       onChange={(e) => handleInputChange('startYear', e.target.value)}
-                      placeholder="e.g. 1992"
+                      placeholder="e.g. 2015"
                       className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">End Year / Batch *</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Course Completion Year *</label>
                     <input
                       type="text"
+                      required
                       value={formData.endYear}
                       onChange={(e) => {
                         handleInputChange('endYear', e.target.value);
                         handleInputChange('batch', e.target.value);
                       }}
-                      placeholder="e.g. 1996"
+                      placeholder="e.g. 2019"
                       className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
@@ -604,9 +681,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Company / Employer</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Name of the Organization *</label>
                     <input
                       type="text"
+                      required
                       value={formData.company}
                       onChange={(e) => handleInputChange('company', e.target.value)}
                       placeholder="e.g. Microsoft, Infosys"
@@ -615,9 +693,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Position / Designation</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Designation / Role *</label>
                     <input
                       type="text"
+                      required
                       value={formData.position}
                       onChange={(e) => handleInputChange('position', e.target.value)}
                       placeholder="e.g. VP Engineering"
@@ -659,9 +738,10 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Professional Skills</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">Professional Skills *</label>
                     <input
                       type="text"
+                      required
                       value={formData.skills}
                       onChange={(e) => handleInputChange('skills', e.target.value)}
                       placeholder="e.g. React, Node.js, Python"
@@ -670,12 +750,13 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">LinkedIn Link</label>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">LinkedIn Profile * (provide Nil if no LinkedIn profile)</label>
                     <input
                       type="text"
+                      required
                       value={formData.linkedin}
                       onChange={(e) => handleInputChange('linkedin', e.target.value)}
-                      placeholder="https://linkedin.com/in/username"
+                      placeholder="https://linkedin.com/in/username or Nil"
                       className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
                     />
                   </div>
@@ -698,42 +779,61 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
             {activeTab === 'engagement' && (
               <div className="space-y-4">
                 
-                {/* Engagement Preferences Toggles */}
+                {/* Engagement Preferences (Explicit Required Yes/No Selection) */}
                 <div className="bg-white dark:bg-[#151D2F] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
                   <h4 className="text-xs font-bold text-[#7C3AED] dark:text-purple-400 uppercase tracking-wider">
-                    Contribution & Engagement Preferences
+                    Contribution & Engagement Preferences *
                   </h4>
 
-                  <div className="space-y-2 text-xs">
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={formData.wouldYouLikeToMentor}
-                        onChange={(e) => handleInputChange('wouldYouLikeToMentor', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
-                      />
-                      <span className="text-slate-800 dark:text-slate-200 font-medium">Would you like to Mentor students?</span>
-                    </label>
-
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={formData.wouldYouLikeToBeAVolunteer}
-                        onChange={(e) => handleInputChange('wouldYouLikeToBeAVolunteer', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
-                      />
-                      <span className="text-slate-800 dark:text-slate-200 font-medium">Would you like to be a volunteer / webinar speaker?</span>
-                    </label>
-
-                    <label className="flex items-center gap-3 cursor-pointer p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-[#7C3AED] dark:hover:border-purple-400 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={formData.contributeToScholarships}
-                        onChange={(e) => handleInputChange('contributeToScholarships', e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#7C3AED] dark:text-purple-400 focus:ring-[#7C3AED] w-4 h-4"
-                      />
-                      <span className="text-slate-800 dark:text-slate-200 font-medium">Do you want to contribute to scholarships for students?</span>
-                    </label>
+                  <div className="space-y-2.5 text-xs">
+                    {[
+                      {
+                        field: 'wouldYouLikeToBeAVolunteer',
+                        label: 'Would you like to be a Webinar Speaker? *',
+                        value: formData.wouldYouLikeToBeAVolunteer
+                      },
+                      {
+                        field: 'wouldYouLikeToMentor',
+                        label: 'Would you like to Mentor the Student? *',
+                        value: formData.wouldYouLikeToMentor
+                      },
+                      {
+                        field: 'contributeToScholarships',
+                        label: 'Do you need to know more about the Scholarship Activities? *',
+                        value: formData.contributeToScholarships
+                      }
+                    ].map((item) => (
+                      <div
+                        key={item.field}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700"
+                      >
+                        <span className="text-slate-800 dark:text-slate-200 font-semibold">{item.label}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleInputChange(item.field, true)}
+                            className={`px-3.5 py-1 rounded-lg font-bold border transition-all ${
+                              item.value === true
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-emerald-500'
+                            }`}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInputChange(item.field, false)}
+                            className={`px-3.5 py-1 rounded-lg font-bold border transition-all ${
+                              item.value === false
+                                ? 'bg-slate-700 dark:bg-slate-600 text-white border-slate-700 dark:border-slate-500 shadow-sm'
+                                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-500'
+                            }`}
+                          >
+                            No
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -792,6 +892,25 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
           </div>
         )}
 
+        {/* Required Fields Readiness Bar */}
+        {!loading && missingRequiredFields.length > 0 && (
+          <div className="px-6 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/70 text-[11px] flex flex-wrap items-center gap-1.5">
+            <span className="font-bold text-amber-900 dark:text-amber-300 mr-1">
+              Missing required ({missingRequiredFields.length}) to submit for verification:
+            </span>
+            {missingRequiredFields.map((field) => (
+              <button
+                key={field.key}
+                type="button"
+                onClick={() => setActiveTab(field.tab)}
+                className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+              >
+                {field.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Modal Footer */}
         <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B] gap-3">
           <div className="text-xs text-slate-600 dark:text-slate-400">
@@ -802,8 +921,9 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
+              type="button"
               onClick={() => handleSubmit(false)}
-              disabled={saving}
+              disabled={saving || loading}
               className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#7C3AED] dark:text-purple-400 bg-white dark:bg-[#1E293B] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition-all disabled:opacity-50 shadow-sm"
             >
               <Save className="w-4 h-4 text-[#7C3AED] dark:text-purple-400" />
@@ -811,9 +931,15 @@ const AlumniVerificationModal = ({ alumniId, isOpen, onClose, onSuccess }) => {
             </button>
 
             <button
+              type="button"
               onClick={() => handleSubmit(true)}
-              disabled={saving}
-              className="flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] rounded-xl shadow-md transition-all disabled:opacity-50"
+              disabled={saving || loading || missingRequiredFields.length > 0}
+              title={
+                missingRequiredFields.length > 0
+                  ? `Complete required fields first: ${missingRequiredFields.map(f => f.label).join(', ')}`
+                  : 'Submit complete record for Back Officer verification'
+              }
+              className="flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] rounded-xl shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saving ? (
                 <>

@@ -1,5 +1,7 @@
 const Alumni = require('../models/Alumni');
 const User = require('../models/User');
+const StudentWallet = require('../models/StudentWallet');
+const PayoutRequest = require('../models/PayoutRequest');
 const { sendReminderEmail } = require('../utils/emailService');
 
 // @desc    Verify Record by Back Officer
@@ -409,6 +411,189 @@ const rejectVerification = async (req, res) => {
   }
 };
 
+// @desc    Get Student Coordinators with verified counts & incentive balance for Head Officer review
+// @route   GET /api/officer/student-incentives
+// @access  Private (Head Officer, Admin)
+const getStudentIncentives = async (req, res) => {
+  try {
+    const ratePerRecord = 10;
+    const COOLDOWN_DAYS = 90;
+
+    const students = await User.find({
+      role: 'STUDENT_COORDINATOR',
+      isActive: true,
+      $or: [
+        { registrationStatus: 'APPROVED' },
+        { registrationStatus: { $exists: false } }
+      ]
+    })
+      .select('name email department year mobile')
+      .sort({ name: 1 })
+      .lean();
+
+    const studentIds = students.map((s) => s._id);
+    const [wallets, requests] = await Promise.all([
+      StudentWallet.find({ student: { $in: studentIds } }).lean(),
+      PayoutRequest.find({ student: { $in: studentIds }, forwardedByHeadOfficer: { $ne: null } })
+        .populate('forwardedByHeadOfficer', 'name email')
+        .sort({ createdAt: -1 })
+        .lean()
+    ]);
+
+    const walletMap = new Map(wallets.map((w) => [String(w.student), w]));
+    const latestReqMap = new Map();
+    const pendingReqMap = new Map();
+    for (const r of requests) {
+      const sid = String(r.student);
+      if (!latestReqMap.has(sid)) latestReqMap.set(sid, r);
+      if (r.status === 'PENDING' && !pendingReqMap.has(sid)) pendingReqMap.set(sid, r);
+    }
+
+    const rows = await Promise.all(
+      students.map(async (student) => {
+        const sid = student._id;
+        const [totalAssigned, submittedCount, backOfficerVerifiedCount, adminApprovedCount] = await Promise.all([
+          Alumni.countDocuments({ assignedTo: sid }),
+          Alumni.countDocuments({ assignedTo: sid, verificationStage: 'SUBMITTED_BY_STUDENT' }),
+          Alumni.countDocuments({
+            assignedTo: sid,
+            verificationStage: { $in: ['VERIFIED_BY_BACK_OFFICER', 'VERIFIED_BY_HEAD', 'ADMIN_APPROVED'] }
+          }),
+          Alumni.countDocuments({
+            verificationStage: 'ADMIN_APPROVED',
+            $or: [{ assignedTo: sid }, { lastUpdatedByStudent: sid }]
+          })
+        ]);
+
+        const wallet = walletMap.get(String(sid));
+        const totalEarnedAmount = adminApprovedCount * ratePerRecord;
+        const withdrawnAmount = wallet?.withdrawnAmount || 0;
+        const eligibleAmount = Math.max(0, totalEarnedAmount - withdrawnAmount);
+        const pendingRequest = pendingReqMap.get(String(sid)) || null;
+        const latestRequest = latestReqMap.get(String(sid)) || null;
+
+        let daysRemainingInCooldown = 0;
+        if (wallet?.lastPayoutRequestAt) {
+          const diffDays = Math.floor((Date.now() - new Date(wallet.lastPayoutRequestAt).getTime()) / (1000 * 60 * 60 * 24));
+          if (diffDays < COOLDOWN_DAYS) {
+            daysRemainingInCooldown = COOLDOWN_DAYS - diffDays;
+          }
+        }
+
+        const canForward = eligibleAmount > 0 && !pendingRequest;
+
+        return {
+          ...student,
+          totalAssigned,
+          submittedCount,
+          backOfficerVerifiedCount,
+          adminApprovedCount,
+          ratePerRecord,
+          totalEarnedAmount,
+          withdrawnAmount,
+          eligibleAmount,
+          pendingRequest,
+          latestRequest,
+          daysRemainingInCooldown,
+          canForward
+        };
+      })
+    );
+
+    return res.json({ success: true, count: rows.length, data: rows });
+  } catch (error) {
+    console.error('Error fetching student incentives for Head Officer:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load student incentive records', error: error.message });
+  }
+};
+
+// @desc    Head Officer confirms student verified records and forwards payout request to Admin
+// @route   POST /api/officer/forward-payout
+// @access  Private (Head Officer)
+const forwardStudentPayout = async (req, res) => {
+  try {
+    const { studentId, headOfficerNotes } = req.body;
+    const headOfficerId = req.user.id || req.user._id;
+
+    if (!studentId) {
+      return res.status(400).json({ success: false, message: 'Student ID is required' });
+    }
+
+    const student = await User.findById(studentId).lean();
+    if (!student || student.role !== 'STUDENT_COORDINATOR') {
+      return res.status(404).json({ success: false, message: 'Student coordinator not found' });
+    }
+
+    const adminApprovedCount = await Alumni.countDocuments({
+      verificationStage: 'ADMIN_APPROVED',
+      $or: [{ assignedTo: studentId }, { lastUpdatedByStudent: studentId }]
+    });
+
+    const ratePerRecord = 10;
+    const totalEarnedAmount = adminApprovedCount * ratePerRecord;
+
+    let wallet = await StudentWallet.findOne({ student: studentId });
+    if (!wallet) {
+      wallet = await StudentWallet.create({
+        student: studentId,
+        totalEarnedAmount,
+        withdrawnAmount: 0,
+        lastPayoutRequestAt: null
+      });
+    } else {
+      wallet.totalEarnedAmount = totalEarnedAmount;
+    }
+
+    const currentBalance = Math.max(0, totalEarnedAmount - (wallet.withdrawnAmount || 0));
+    if (currentBalance <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: `${student.name} has ₹0 eligible balance. Student needs Admin-approved verified alumni records first.`
+      });
+    }
+
+    const existingPending = await PayoutRequest.findOne({
+      student: studentId,
+      forwardedByHeadOfficer: { $ne: null },
+      status: 'PENDING'
+    });
+
+    if (existingPending) {
+      return res.status(400).json({
+        success: false,
+        message: `A forwarded payout request for ${student.name} is already pending Admin approval.`
+      });
+    }
+
+    const payoutRequest = await PayoutRequest.create({
+      student: studentId,
+      requestedAmount: currentBalance,
+      verifiedRecordsCount: adminApprovedCount,
+      status: 'PENDING',
+      forwardedByHeadOfficer: headOfficerId,
+      forwardedAt: new Date(),
+      headOfficerNotes: headOfficerNotes ? String(headOfficerNotes).trim() : '',
+      requestDate: new Date()
+    });
+
+    wallet.lastPayoutRequestAt = new Date();
+    await wallet.save();
+
+    const populated = await PayoutRequest.findById(payoutRequest._id)
+      .populate('student', 'name email department year')
+      .populate('forwardedByHeadOfficer', 'name email');
+
+    return res.status(201).json({
+      success: true,
+      message: `Forwarded ${student.name}'s payout request (₹${currentBalance} for ${adminApprovedCount} verified records) to Admin.`,
+      data: populated
+    });
+  } catch (error) {
+    console.error('Error forwarding student payout:', error);
+    return res.status(500).json({ success: false, message: 'Failed to forward payout request', error: error.message });
+  }
+};
+
 module.exports = {
   verifyBackOfficer,
   verifyHead: verifyBackOfficer,
@@ -416,5 +601,7 @@ module.exports = {
   getInactiveStudents,
   getAlumniDiff,
   requestStudentRevision,
-  rejectVerification
+  rejectVerification,
+  getStudentIncentives,
+  forwardStudentPayout
 };

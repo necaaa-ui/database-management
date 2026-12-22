@@ -15,7 +15,7 @@ import {
 import api from '../services/api';
 import {
   ShieldCheck, AlertTriangle, RefreshCw, CheckCircle2,
-  Clock, Users, ArrowRight, Eye, Database, Download, BarChart2
+  Clock, Users, ArrowRight, Eye, Database, Download, BarChart2, Wallet, Send, X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -23,24 +23,30 @@ const HeadOfficerDashboard = () => {
   const { user } = useAuth();
   const [alumniList, setAlumniList] = useState([]);
   const [inactiveStudents, setInactiveStudents] = useState([]);
+  const [studentIncentives, setStudentIncentives] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('escalations');
+  const [activeTab, setActiveTab] = useState('incentives');
   const [actionMessage, setActionMessage] = useState(null);
   const [selectedInspectId, setSelectedInspectId] = useState(null);
+  const [forwardTarget, setForwardTarget] = useState(null);
+  const [forwardNotes, setForwardNotes] = useState('');
+  const [forwarding, setForwarding] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [alumniRes, inactiveRes, statsRes] = await Promise.all([
+      const [alumniRes, inactiveRes, statsRes, incentivesRes] = await Promise.all([
         api.get('/alumni', { params: { limit: 500 } }),
         api.get('/officer/inactive-students'),
-        api.get('/alumni/stats')
+        api.get('/alumni/stats'),
+        api.get('/officer/student-incentives').catch(() => ({ data: { data: [] } }))
       ]);
 
       setAlumniList(alumniRes.data.data || []);
       setInactiveStudents(inactiveRes.data.data || []);
       setStats(statsRes.data.stats || null);
+      setStudentIncentives(incentivesRes.data.data || []);
       setLoading(false);
     } catch (error) {
       console.error('Error fetching head officer data:', error);
@@ -52,6 +58,32 @@ const HeadOfficerDashboard = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleForwardPayout = async () => {
+    if (!forwardTarget) return;
+    setForwarding(true);
+    setActionMessage(null);
+    try {
+      const res = await api.post('/officer/forward-payout', {
+        studentId: forwardTarget._id,
+        headOfficerNotes: forwardNotes
+      });
+      setActionMessage({
+        type: 'success',
+        text: res.data.message || `Forwarded ${forwardTarget.name}'s payout request to Admin.`
+      });
+      setForwardTarget(null);
+      setForwardNotes('');
+      await fetchData();
+    } catch (error) {
+      setActionMessage({
+        type: 'error',
+        text: error.response?.data?.message || 'Failed to forward payout request to Admin.'
+      });
+    } finally {
+      setForwarding(false);
+    }
+  };
 
   const handleEscalationUpdate = async (alumniId, newLevel) => {
     setActionMessage(null);
@@ -94,8 +126,16 @@ const HeadOfficerDashboard = () => {
 
   const level3Escalations = alumniList.filter(a => a.escalationLevel === 'LEVEL_3_HOD');
   const inactiveCount = inactiveStudents.filter(s => s.isInactive).length;
+  const readyToForwardCount = studentIncentives.filter(s => s.canForward).length;
 
   const tabs = [
+    {
+      id: 'incentives',
+      label: 'Student Incentives & Payout Forwarding',
+      icon: Wallet,
+      count: readyToForwardCount,
+      badgeTone: readyToForwardCount > 0 ? 'primary' : undefined
+    },
     {
       id: 'escalations',
       label: 'Escalated Alumni Issues Queue',
@@ -206,6 +246,115 @@ const HeadOfficerDashboard = () => {
 
       {/* Tabs */}
       <TabBar tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+
+      {/* Tab: Student Incentives & Payout Forwarding */}
+      {activeTab === 'incentives' && (
+        <PanelCard className="p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold font-display text-slate-900 dark:text-white flex items-center gap-2">
+                <Wallet className="w-5 h-5 text-[#7C3AED] dark:text-purple-400" />
+                <span>Student Coordinator Verified Records & Incentive Forwarding</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                Review each student coordinator&apos;s verified alumni count and forward eligible incentive amounts (₹10 / Admin-approved record) to Admin for cheque approval or rejection.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-violet-50 dark:bg-purple-950/70 text-[#7C3AED] dark:text-purple-300 border border-violet-200 dark:border-purple-700 tabular-nums shrink-0">
+              Ready to Forward: {readyToForwardCount}
+            </span>
+          </div>
+
+          <TableWrapper>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200">
+                <thead className={TABLE_HEAD_CLASS}>
+                  <tr>
+                    <th className="py-3 px-4">Student Coordinator</th>
+                    <th className="py-3 px-4">Dept & Year</th>
+                    <th className="py-3 px-4 text-center">Officer Verified</th>
+                    <th className="py-3 px-4 text-center">Admin Approved</th>
+                    <th className="py-3 px-4">Eligible Balance</th>
+                    <th className="py-3 px-4">Payout Status</th>
+                    <th className="py-3 px-4 text-right">Head Officer Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                  {studentIncentives.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-slate-500 dark:text-slate-400 italic">
+                        No approved student coordinators found.
+                      </td>
+                    </tr>
+                  ) : (
+                    studentIncentives.map((student) => (
+                      <tr key={student._id} className={TABLE_ROW_CLASS}>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-slate-900 dark:text-white">{student.name}</div>
+                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{student.email}</div>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">
+                          {student.department || '—'} {student.year ? `(${student.year})` : ''}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-semibold text-sky-700 dark:text-sky-400 tabular-nums">
+                          {student.backOfficerVerifiedCount} / {student.totalAssigned}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-extrabold text-[#7C3AED] dark:text-purple-400 tabular-nums">
+                          {student.adminApprovedCount} records
+                        </td>
+                        <td className="py-3.5 px-4 font-extrabold text-emerald-700 dark:text-emerald-400 text-sm tabular-nums">
+                          ₹{student.eligibleAmount}
+                          {student.withdrawnAmount > 0 && (
+                            <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              Paid: ₹{student.withdrawnAmount}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {student.pendingRequest ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700 whitespace-nowrap">
+                              <Clock className="w-3 h-3" />
+                              Forwarded (₹{student.pendingRequest.requestedAmount} Pending Admin)
+                            </span>
+                          ) : student.canForward ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 whitespace-nowrap">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Eligible to Forward
+                            </span>
+                          ) : student.latestRequest?.status === 'APPROVED_CHEQUE_ISSUED' && student.eligibleAmount === 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                              All Verified Paid
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                              No Balance
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            type="button"
+                            disabled={!student.canForward}
+                            onClick={() => {
+                              setForwardTarget(student);
+                              setForwardNotes('');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={student.canForward ? 'Forward incentive payout to Admin' : 'Requires eligible balance and no pending request'}
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>{student.pendingRequest ? 'Forwarded' : 'Forward'}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </TableWrapper>
+        </PanelCard>
+      )}
 
       {/* Tab 1: Level-3 Escalated Alumni Issues Queue */}
       {activeTab === 'escalations' && (
@@ -362,6 +511,73 @@ const HeadOfficerDashboard = () => {
             </div>
           </TableWrapper>
         </PanelCard>
+      )}
+
+      {/* Forward Payout Confirmation Modal */}
+      {forwardTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#151D2F] w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B]">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-[#7C3AED] dark:text-purple-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Forward Incentive Payout to Admin</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setForwardTarget(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Student Coordinator:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{forwardTarget.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Admin-Approved Records:</span>
+                  <span className="font-bold text-[#7C3AED] dark:text-purple-400">{forwardTarget.adminApprovedCount} records</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-extrabold">
+                  <span className="text-slate-900 dark:text-white">Payout Amount to Forward:</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">₹{forwardTarget.eligibleAmount}</span>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Head Officer Recommendation Note (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={forwardNotes}
+                  onChange={(e) => setForwardNotes(e.target.value)}
+                  placeholder="Verified student outreach records; recommended for cheque approval..."
+                  className="w-full bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#7C3AED]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setForwardTarget(null)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleForwardPayout}
+                  disabled={forwarding}
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm disabled:opacity-50 inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{forwarding ? 'Forwarding...' : 'Confirm & Forward to Admin'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Detailed Inspection Drawer */}
