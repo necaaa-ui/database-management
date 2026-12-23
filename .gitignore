@@ -9,4 +9,4 @@ node_modules/
 frontend/node_modules/
 
 # Build files
-frontend/dist/backend/.env
+frontend/dist/

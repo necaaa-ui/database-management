@@ -176,11 +176,19 @@ function AppRoutes() {
   );
 }
 
+const resolveRouterBasename = () => {
+  if (import.meta.env.VITE_APP_BASE_PATH) return import.meta.env.VITE_APP_BASE_PATH;
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/database-management')) {
+    return '/database-management';
+  }
+  return '/';
+};
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <Router basename={import.meta.env.VITE_APP_BASE_PATH || '/'}>
+        <Router basename={resolveRouterBasename()}>
           <AppRoutes />
         </Router>
       </AuthProvider>

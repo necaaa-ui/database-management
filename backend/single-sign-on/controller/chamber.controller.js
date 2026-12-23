@@ -6,19 +6,48 @@ const VAAVE_LOGIN_URL = process.env.VAAVE_LOGIN_URL || 'https://alumni.nec.edu.i
 const SESSION_COOKIE_NAME = 'crm_session';
 
 const getFrontendBaseUrl = (req) => {
-  const isLocalRequest = req?.hostname === 'localhost' || req?.hostname === '127.0.0.1';
-  if (process.env.NODE_ENV !== 'production' && isLocalRequest) {
+  const envUrl = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  const hostHeader = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+  const originalUrl = String(req?.originalUrl || '');
+  const isLocalHost =
+    hostHeader.startsWith('localhost:') ||
+    hostHeader === 'localhost' ||
+    hostHeader.startsWith('127.0.0.1') ||
+    (!hostHeader && (req?.hostname === 'localhost' || req?.hostname === '127.0.0.1'));
+
+  if (originalUrl.startsWith('/database-management') && envUrl) {
+    return envUrl;
+  }
+  if (process.env.NODE_ENV !== 'production' && isLocalHost) {
     return 'http://localhost:3000';
   }
-  return (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  return envUrl || 'http://localhost:3000';
 };
 
-const getSessionCookieOptions = () => {
-  const isProd = process.env.NODE_ENV === 'production';
+const getSessionCookieOptions = (req) => {
+  const forwardedProto = req?.headers?.['x-forwarded-proto'];
+  const hostHeader = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+  const isLocalHost =
+    hostHeader.startsWith('localhost:') ||
+    hostHeader === 'localhost' ||
+    hostHeader.startsWith('127.0.0.1') ||
+    (!hostHeader && (req?.hostname === 'localhost' || req?.hostname === '127.0.0.1'));
+  const isHttps =
+    Boolean(req?.secure) ||
+    (typeof forwardedProto === 'string' && forwardedProto.split(',')[0].trim().toLowerCase() === 'https') ||
+    String(req?.originalUrl || '').startsWith('/database-management') ||
+    (process.env.FRONTEND_URL || '').startsWith('https://');
+
+  const secureFlag =
+    Boolean(req?.secure) ||
+    (typeof forwardedProto === 'string' && forwardedProto.split(',')[0].trim().toLowerCase() === 'https') ||
+    String(req?.originalUrl || '').startsWith('/database-management') ||
+    (!isLocalHost && (isHttps || process.env.NODE_ENV === 'production'));
+
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
+    secure: secureFlag,
+    sameSite: 'lax',
     maxAge: 12 * 60 * 60 * 1000,
     path: '/'
   };
@@ -71,20 +100,34 @@ const getSSORedirectLink = (req, res) => {
  */
 const handleChamberSSO = async (req, res) => {
   const frontendBaseUrl = getFrontendBaseUrl(req);
-  const token = req.query.token || req.query.sso_token;
+  const token = req.query?.token || req.query?.sso_token || req.query?.data;
+  const ssoSecret = (process.env.VAAVE_SEED || process.env.SEED || '').trim();
 
-  if (req.query.error) {
-    console.warn('[Vaave SSO] Provider returned error:', req.query.error);
+  console.log('[Vaave SSO] Callback hit:', {
+    originalUrl: req.originalUrl,
+    hostname: req.hostname,
+    hostHeader: req.headers?.host || null,
+    xForwardedHost: req.headers?.['x-forwarded-host'] || null,
+    xForwardedProto: req.headers?.['x-forwarded-proto'] || null,
+    secure: Boolean(req.secure),
+    tokenReceived: Boolean(token),
+    tokenLength: token ? String(token).length : 0,
+    seedConfigured: Boolean(ssoSecret && ssoSecret !== 'your_vaave_base64_secret_here'),
+    frontendBaseUrl
+  });
+
+  if (req.query?.error) {
+    console.warn('[Vaave SSO] Provider returned error -> redirecting to Vaave login:', req.query.error);
     return res.redirect(302, VAAVE_LOGIN_URL);
   }
 
   if (!token) {
+    console.warn('[Vaave SSO] Token missing in query -> redirecting to Vaave login:', VAAVE_LOGIN_URL);
     return res.redirect(302, VAAVE_LOGIN_URL);
   }
 
-  const ssoSecret = (process.env.VAAVE_SEED || process.env.SEED || '').trim();
   if (!ssoSecret || ssoSecret === 'your_vaave_base64_secret_here') {
-    console.error('[Vaave SSO] Configuration error: valid Base64 SEED / VAAVE_SEED is missing in environment');
+    console.error('[Vaave SSO] Configuration error: valid Base64 SEED / VAAVE_SEED is missing -> redirecting to Vaave login');
     return res.redirect(302, VAAVE_LOGIN_URL);
   }
 
@@ -92,16 +135,33 @@ const handleChamberSSO = async (req, res) => {
   let ssoName;
   try {
     const rawToken = String(token);
-    let decoded = rawToken;
+    const candidates = [rawToken];
     if (rawToken.includes('%')) {
       try {
-        decoded = decodeURIComponent(rawToken);
+        const uriDecoded = decodeURIComponent(rawToken);
+        if (uriDecoded !== rawToken) candidates.push(uriDecoded);
       } catch (_) {
-        decoded = rawToken;
+        // Ignore malformed percent sequence
+      }
+    }
+    if (rawToken.includes(' ')) {
+      candidates.push(rawToken.replace(/ /g, '+'));
+    }
+
+    let decrypted = null;
+    for (const candidate of candidates) {
+      try {
+        const attempt = await decryptSSOToken(candidate, ssoSecret);
+        if (attempt && attempt.success !== false) {
+          decrypted = attempt;
+          break;
+        }
+        decrypted = attempt;
+      } catch (innerErr) {
+        decrypted = { success: false, message: innerErr.message };
       }
     }
 
-    const decrypted = await decryptSSOToken(decoded, ssoSecret);
     const extractedEmail =
       decrypted?.details?.email ||
       decrypted?.details?.user?.email ||
@@ -109,7 +169,7 @@ const handleChamberSSO = async (req, res) => {
       decrypted?.details?.user_email;
 
     if (!decrypted || decrypted.success === false || !extractedEmail) {
-      console.warn('[Vaave SSO] Decrypt failed or email missing:', decrypted?.message);
+      console.warn('[Vaave SSO] Decrypt failed or email missing -> redirecting to Vaave login:', decrypted?.message || 'NO_EMAIL');
       return res.redirect(302, VAAVE_LOGIN_URL);
     }
 
@@ -120,9 +180,9 @@ const handleChamberSSO = async (req, res) => {
       decrypted?.details?.full_name ||
       ''
     ).trim();
-    console.log('[Vaave SSO] Fetched verified email from Vaave:', email);
+    console.log('[Vaave SSO] Decrypted email from Vaave token:', email);
   } catch (err) {
-    console.error('[Vaave SSO] Token decryption error:', err.message);
+    console.error('[Vaave SSO] Token decryption error -> redirecting to Vaave login:', err.message);
     return res.redirect(302, VAAVE_LOGIN_URL);
   }
 
@@ -132,13 +192,35 @@ const handleChamberSSO = async (req, res) => {
       (await User.findOne({ email })) ||
       (await User.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } }));
 
+    if (!user) {
+      console.warn('[Vaave SSO] User NOT found in CRM users collection -> redirecting to unauthorized:', {
+        email,
+        redirectTarget: `${frontendBaseUrl}/unauthorized`
+      });
+      return res.redirect(302, `${frontendBaseUrl}/unauthorized`);
+    }
+
+    console.log('[Vaave SSO] User lookup in DB:', {
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      status: user.status || 'ACTIVE',
+      registrationStatus: user.registrationStatus
+    });
+
     if (
-      !user ||
       !user.isActive ||
       (user.status && user.status !== 'ACTIVE') ||
       user.registrationStatus === 'REJECTED'
     ) {
-      console.warn('[Vaave SSO] Unauthorized or inactive account:', email);
+      console.warn('[Vaave SSO] Inactive or rejected account -> redirecting to unauthorized:', {
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
+        status: user.status,
+        registrationStatus: user.registrationStatus,
+        redirectTarget: `${frontendBaseUrl}/unauthorized`
+      });
       return res.redirect(302, `${frontendBaseUrl}/unauthorized`);
     }
 
@@ -164,13 +246,25 @@ const handleChamberSSO = async (req, res) => {
       { expiresIn: '12h' }
     );
 
-    res.cookie(SESSION_COOKIE_NAME, sessionJwt, getSessionCookieOptions());
+    const cookieOptions = getSessionCookieOptions(req);
+    res.cookie(SESSION_COOKIE_NAME, sessionJwt, cookieOptions);
 
     const targetPath = getDashboardPathByRole(user.role);
-    console.log(`[Vaave SSO] Set HttpOnly session cookie for ${user.email} (${user.role}) -> ${frontendBaseUrl}${targetPath}`);
+    console.log('[Vaave SSO] Session cookie set and redirecting user:', {
+      cookieName: SESSION_COOKIE_NAME,
+      cookieOptions: {
+        httpOnly: cookieOptions.httpOnly,
+        secure: cookieOptions.secure,
+        sameSite: cookieOptions.sameSite,
+        path: cookieOptions.path
+      },
+      email: user.email,
+      role: user.role,
+      redirectTarget: `${frontendBaseUrl}${targetPath}`
+    });
     return res.redirect(302, `${frontendBaseUrl}${targetPath}`);
   } catch (err) {
-    console.error('[Vaave SSO] User lookup error:', err.message);
+    console.error('[Vaave SSO] User lookup DB error -> redirecting to Vaave login:', err.message);
     return res.redirect(302, VAAVE_LOGIN_URL);
   }
 };

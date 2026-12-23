@@ -11,6 +11,9 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
 
+// Trust reverse proxy (Nginx / Cloudflare) so req.secure and X-Forwarded-* work reliably
+app.set('trust proxy', 1);
+
 // Build CORS allowlist supporting local dev & deployed institutional domains
 const normalizeOrigin = (val) => {
   if (!val) return '';

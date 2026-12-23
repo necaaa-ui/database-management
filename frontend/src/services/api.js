@@ -12,14 +12,22 @@ export const redirectToPortalLogin = () => {
   window.location.replace(VAAVE_LOGIN_URL);
 };
 
+const resolveRuntimeBasePath = () => {
+  if (basePath) return basePath;
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/database-management')) {
+    return '/database-management';
+  }
+  return '';
+};
+
 const getBaseURL = () => {
   if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
+    return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined' && (window.location.port === '3000' || window.location.port === '5173')) {
     return 'http://localhost:5000/api';
   }
-  return `${basePath}/api`;
+  return `${resolveRuntimeBasePath()}/api`;
 };
 
 const api = axios.create({
@@ -35,9 +43,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      console.warn('[API 401 Unauthenticated]', error.config?.url, error.response?.data);
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      if (typeof window !== 'undefined' && !window.location.pathname.endsWith('/unauthorized')) {
+      if (typeof window !== 'undefined' && !/\/unauthorized\/?$/.test(window.location.pathname)) {
         window.location.replace(VAAVE_LOGIN_URL);
       }
     }

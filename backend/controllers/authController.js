@@ -126,7 +126,7 @@ const login = async (req, res) => {
       { expiresIn: '7d' }
     );
 
-    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+    res.cookie(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
 
     return res.json({
       success: true,
@@ -218,7 +218,7 @@ const googleAuth = async (req, res) => {
       { expiresIn: '7d' }
     );
 
-    res.cookie(SESSION_COOKIE_NAME, appToken, getSessionCookieOptions());
+    res.cookie(SESSION_COOKIE_NAME, appToken, getSessionCookieOptions(req));
 
     return res.status(200).json({
       success: true,
@@ -244,7 +244,7 @@ const googleAuth = async (req, res) => {
 // @route   POST /api/auth/logout
 // @access  Public
 const logout = (req, res) => {
-  const { maxAge: _maxAge, ...clearOpts } = getSessionCookieOptions();
+  const { maxAge: _maxAge, ...clearOpts } = getSessionCookieOptions(req);
   res.clearCookie(SESSION_COOKIE_NAME, clearOpts);
   return res.status(200).json({ success: true, message: 'Session cleared cleanly' });
 };
