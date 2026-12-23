@@ -20,13 +20,13 @@ const allocateQuota = async (req, res) => {
 
     // Verify student user exists and is STUDENT_COORDINATOR
     const student = await User.findById(studentId);
-    if (!student || student.role !== 'STUDENT_COORDINATOR') {
+    if (!student || !student.isActive || student.role !== 'STUDENT_COORDINATOR') {
       return res.status(400).json({ success: false, message: 'Invalid student coordinator selected' });
     }
 
     // Bulk update assignedTo and assignedBy
     const result = await Alumni.updateMany(
-      { _id: { $in: alumniIds } },
+      { _id: { $in: alumniIds }, assignedTo: null, verificationStage: { $ne: 'ADMIN_APPROVED' } },
       { 
         $set: { 
           assignedTo: studentId,
@@ -35,7 +35,7 @@ const allocateQuota = async (req, res) => {
         } 
       }
     );
-
+    if (!result.modifiedCount) return res.status(409).json({ message: 'No eligible records remain. Refresh the queue.' });
     return res.json({
       success: true,
       message: `Successfully allocated ${result.modifiedCount} alumni records to ${student.name}`,
@@ -103,12 +103,17 @@ const ESCALATION_LABELS = {
   LEVEL_2_STAFF: 'Level-2 Staff',
   LEVEL_3_HOD: 'Level-3 Head Officer',
   LEVEL_3_HEAD_OFFICER: 'Level-3 Head Officer',
-  LEVEL_4_CHAMBER_HEAD: 'Level-4 Chamber Head'
+  LEVEL_4_CHAMBER_HEAD: 'Level-4 Admin (Final)'
 };
 
 // @desc    Resolve or Escalate Alumni Record
-// @route   PUT /api/alumni/:id/escalate
-// @access  Private (Staff Coordinator, Head Officer, Admin)
+// PUT /api/alumni/:id/escalation. Keep historical enum names for existing records.
+const transitions = {
+  STUDENT_COORDINATOR: { from: { $in: [null, 'NONE'] }, to: ['LEVEL_2_STAFF'] },
+  STAFF_COORDINATOR: { from: 'LEVEL_2_STAFF', to: ['NONE', 'LEVEL_3_HOD'] },
+  HEAD_OFFICER: { from: 'LEVEL_3_HOD', to: ['NONE', 'LEVEL_4_CHAMBER_HEAD'] },
+  ADMIN: { from: 'LEVEL_4_CHAMBER_HEAD', to: ['NONE'] }
+};
 const handleEscalation = async (req, res) => {
   try {
     const { escalationLevel, remark } = req.body;
@@ -121,30 +126,21 @@ const handleEscalation = async (req, res) => {
     const storedLevel = escalationLevel === 'LEVEL_3_HEAD_OFFICER' ? 'LEVEL_3_HOD' : escalationLevel;
     const displayLabel = ESCALATION_LABELS[storedLevel] || storedLevel;
 
-    const alumni = await Alumni.findById(req.params.id);
-    if (!alumni) {
-      return res.status(404).json({ success: false, message: 'Alumni record not found' });
+    const filter = { _id: req.params.id, verificationStage: { $ne: 'ADMIN_APPROVED' } };
+    const rule = transitions[req.user.role];
+    if (!rule?.to.includes(storedLevel)) {
+      return res.status(403).json({ message: 'This escalation action is not allowed for your role.' });
     }
-
-    if (alumni.verificationStage === 'ADMIN_APPROVED') {
-      return res.status(400).json({
-        success: false,
-        message: 'Cannot escalate an already Admin Approved record. Admin approval is final.'
-      });
-    }
-
-    alumni.escalationLevel = storedLevel;
-
-    if (remark) {
-      alumni.adminRemarks.push({
-        sender: req.user.id,
-        role: req.user.role,
-        message: `[Escalation Status Updated to ${displayLabel}] ${remark}`,
-        createdAt: new Date()
-      });
-    }
-
-    await alumni.save();
+    filter.escalationLevel = rule.from;
+    if (req.user.role === 'STUDENT_COORDINATOR') filter.assignedTo = req.user._id || req.user.id;
+    const alumni = await Alumni.findOneAndUpdate(filter, {
+      $set: { escalationLevel: storedLevel },
+      $push: { adminRemarks: {
+        sender: req.user.id, role: req.user.role,
+        message: '[Escalation Status Updated to ' + displayLabel + '] ' + (remark || '')
+      } }
+    }, { new: true, runValidators: true });
+    if (!alumni) return res.status(409).json({ message: 'Record approved or queue changed. Refresh and retry.' });
 
     return res.json({
       success: true,
@@ -163,7 +159,7 @@ const handleEscalation = async (req, res) => {
 const sendInitiativeMail = async (req, res) => {
   try {
     // Explicit RBAC check: Block HEAD_OFFICER per policy
-    if (req.user && req.user.role === 'HEAD_OFFICER') {
+    if (req.user?.role !== 'STAFF_COORDINATOR') {
       return res.status(403).json({
         success: false,
         message: 'Head Officer is not authorized to dispatch initiative emails to student coordinators'
@@ -176,7 +172,7 @@ const sendInitiativeMail = async (req, res) => {
     }
 
     const student = await User.findById(studentId);
-    if (!student || student.role !== 'STUDENT_COORDINATOR') {
+    if (!student || !student.isActive || student.role !== 'STUDENT_COORDINATOR') {
       return res.status(404).json({ success: false, message: 'Valid Student Coordinator not found' });
     }
 
@@ -189,7 +185,7 @@ const sendInitiativeMail = async (req, res) => {
 
     // Supervising Staff details from authenticated user
     const staffCoordinatorName = req.user?.name || 'Staff Coordinator';
-    const staffCoordinatorEmail = req.user?.email || 'staff@crm.com';
+    const staffCoordinatorEmail = req.user.email;
     const department = req.user?.department || student.department || 'Computer Science & Engineering';
 
     // Dispatch initiative email via email service
@@ -236,8 +232,7 @@ const sendInitiativeMail = async (req, res) => {
     console.error('Error sending initiative email:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to dispatch initiative email',
-      error: error.message
+      message: error.message
     });
   }
 };
@@ -321,7 +316,7 @@ const getCoordinatorActivityMetrics = async (req, res) => {
 const sendInitiativeReminder = async (req, res) => {
   try {
     // Explicit RBAC check: Only STAFF_COORDINATOR and ADMIN
-    if (req.user && req.user.role === 'HEAD_OFFICER') {
+    if (req.user?.role !== 'STAFF_COORDINATOR') {
       return res.status(403).json({
         success: false,
         message: 'Head Officer is not authorized to dispatch initiative reminder emails'
@@ -334,7 +329,7 @@ const sendInitiativeReminder = async (req, res) => {
     }
 
     const student = await User.findById(studentId);
-    if (!student || student.role !== 'STUDENT_COORDINATOR') {
+    if (!student || !student.isActive || student.role !== 'STUDENT_COORDINATOR') {
       return res.status(404).json({ success: false, message: 'Valid Student Coordinator not found' });
     }
 
@@ -348,10 +343,13 @@ const sendInitiativeReminder = async (req, res) => {
     });
 
     const staffCoordinatorName = req.user?.name || 'Staff Coordinator';
-    const staffCoordinatorEmail = req.user?.email || 'staff@crm.com';
+    const staffCoordinatorEmail = req.user.email;
     const department = req.user?.department || student.department || 'Computer Science & Engineering';
 
-    // Dispatch institutional reminder email
+    if (await CoordinatorReminderLog.exists({ student_id: studentId, status: 'SENT',
+      sent_at: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) } })) {
+      return res.status(429).json({ message: 'Reminder already sent today' });
+    }
     const emailInfo = await sendStaffInitiativeReminderEmail({
       to: student.email,
       studentName: student.name,
@@ -405,13 +403,33 @@ const sendInitiativeReminder = async (req, res) => {
     console.error('Error dispatching initiative reminder:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to dispatch initiative reminder email',
-      error: error.message
+      message: error.message
     });
   }
 };
 
+const reassign = async (req, res) => {
+  try {
+    const previous = await Alumni.findOneAndUpdate({
+      _id: req.params.alumniId, assignedTo: { $ne: null },
+      verificationStage: { $ne: 'ADMIN_APPROVED' },
+      ...(req.body?.assignedTo ? { assignedTo: String(req.body.assignedTo) } : {})
+    }, {
+      $set: { assignedTo: null, assignedBy: null, assignedAt: null,
+        verificationStage: 'PENDING_SUBMISSION', submittedAt: null,
+        verifiedByBackOfficer: null, backOfficerVerificationDate: null },
+      $push: { adminRemarks: { sender: req.user.id, role: req.user.role,
+        message: 'Returned to allocation for a new student coordinator' } }
+    });
+    if (!previous) return res.status(409).json({ message: 'Assignment changed or already approved' });
+    return res.json({ success: true, message: 'Returned to Quota Allocation Manager' });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
+  reassign,
   allocateQuota,
   getStudentCoordinators,
   handleEscalation,

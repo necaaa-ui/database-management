@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StageBadge, ContactBadge } from '../components/StatusBadge';
+import { StageBadge, ContactBadge, EscalationBadge } from '../components/StatusBadge';
 import CallLogModal from '../components/CallLogModal';
 import AlumniVerificationModal from '../components/AlumniVerificationModal';
 import StudentRemarksModal from '../components/StudentRemarksModal';
@@ -32,6 +32,21 @@ const StudentDashboard = () => {
   const [selectedVerificationId, setSelectedVerificationId] = useState(null);
   const [selectedRemarksAlumni, setSelectedRemarksAlumni] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  const [escalating, setEscalating] = useState(false);
+  const escalateToStaff = async id => {
+    const remark = window.prompt('Describe the issue for your Staff Coordinator');
+    if (!remark?.trim()) return;
+    setEscalating(true);
+    try {
+      await api.put('/alumni/' + id + '/escalation', { escalationLevel: 'LEVEL_2_STAFF', remark: remark.trim() });
+      await fetchAssignedAlumni();
+    } catch (error) {
+      setErrorMsg(error.response?.data?.message || 'Unable to escalate to Staff');
+    } finally {
+      setEscalating(false);
+    }
+  };
 
   const fetchAssignedAlumni = async () => {
     setLoading(true);
@@ -198,6 +213,13 @@ const StudentDashboard = () => {
                         <td className="py-3.5 px-4">
                           <div className="space-y-1">
                             <StageBadge stage={record.verificationStage} />
+                        <EscalationBadge level={record.escalationLevel} />
+                        {record.verificationStage !== 'ADMIN_APPROVED' && (!record.escalationLevel || record.escalationLevel === 'NONE') && (
+                          <button type="button" disabled={escalating} onClick={() => escalateToStaff(record._id)}
+                            className="block mt-2 rounded-full bg-[#7C3AED] text-white text-xs font-semibold px-3 py-2 disabled:opacity-50">
+                            Escalate to Staff
+                          </button>
+                        )}
                             {record.verificationStage === 'VERIFICATION_REJECTED' && record.rejectionReason && (
                               <div className="text-[11px] text-rose-700 dark:text-rose-300 max-w-xs truncate" title={record.rejectionReason}>
                                 Reason: {record.rejectionReason}

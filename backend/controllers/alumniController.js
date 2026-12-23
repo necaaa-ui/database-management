@@ -96,7 +96,7 @@ const getAlumni = async (req, res) => {
       Alumni.countDocuments(query),
       Alumni.find(query)
         .populate('assignedTo', 'name email department')
-        .sort({ updatedAt: -1 })
+        .sort({ updatedAt: -1, _id: -1 })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)
         .lean()
@@ -147,14 +147,25 @@ const getAlumniById = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Error retrieving record', error: error.message });
   }
 };
+// Restrict outreach changes to the current assignment, including at save time.
+const editableAlumni = async (req, id) => {
+  const conditions = { verificationStage: { $ne: 'ADMIN_APPROVED' } };
+  if (req.user.role === 'STUDENT_COORDINATOR') {
+    conditions.assignedTo = req.user._id || req.user.id;
+  }
+  const row = await Alumni.findOne({ _id: id, ...conditions });
+  if (row) row.$where = conditions;
+  return row;
+};
 
+// @desc Log outreach attempt
 // @desc    Log Outreach Call/WhatsApp/Email Attempt
 // @route   POST /api/alumni/:id/log-call
 // @access  Private (Student Coordinator, Admin)
 const logCall = async (req, res) => {
   try {
     const { channel, outcome, remarks } = req.body;
-    const alumni = await Alumni.findById(req.params.id);
+    const alumni = await editableAlumni(req, req.params.id);
 
     if (!alumni) {
       return res.status(404).json({ success: false, message: 'Alumni record not found' });
@@ -186,7 +197,7 @@ const logCall = async (req, res) => {
 // @access  Private (Student Coordinator, Admin)
 const updateData = async (req, res) => {
   try {
-    const alumni = await Alumni.findById(req.params.id);
+    const alumni = await editableAlumni(req, req.params.id);
 
     if (!alumni) {
       return res.status(404).json({ success: false, message: 'Alumni record not found' });
@@ -573,9 +584,9 @@ const getStats = async (req, res) => {
           { contactStatus: { $regex: /^(NOT_ATTEMPTED|PENDING)$/i } }
         ] 
       }),
-      Alumni.countDocuments({ escalationLevel: 'LEVEL_2_STAFF' }),
-      Alumni.countDocuments({ escalationLevel: 'LEVEL_3_HOD' }),
-      Alumni.countDocuments({ escalationLevel: 'LEVEL_4_CHAMBER_HEAD' }),
+      Alumni.countDocuments({ verificationStage: { $ne: 'ADMIN_APPROVED' }, escalationLevel: 'LEVEL_2_STAFF' }),
+      Alumni.countDocuments({ verificationStage: { $ne: 'ADMIN_APPROVED' }, escalationLevel: 'LEVEL_3_HOD' }),
+      Alumni.countDocuments({ verificationStage: { $ne: 'ADMIN_APPROVED' }, escalationLevel: 'LEVEL_4_CHAMBER_HEAD' }),
       Alumni.countDocuments({ verificationStage: { $regex: /^VERIFICATION_REJECTED$/i } })
     ]);
 
@@ -784,7 +795,7 @@ const updateMonthlyTracking = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing required tracking parameters' });
     }
 
-    const alumni = await Alumni.findById(targetAlumniId);
+    const alumni = await editableAlumni(req, targetAlumniId);
     if (!alumni) {
       return res.status(404).json({ success: false, message: 'Alumni record not found' });
     }

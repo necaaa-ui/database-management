@@ -359,6 +359,8 @@ const adminApprove = async (req, res) => {
     }
 
     alumni.verificationStage = 'ADMIN_APPROVED';
+    alumni.set('escalationLevel', 'NONE');
+    alumni.markModified('escalationLevel');
     
     alumni.adminRemarks.push({
       sender: req.user.id || req.user._id,
@@ -406,7 +408,7 @@ const bulkApprove = async (req, res) => {
 
     const result = await Alumni.updateMany(
       query,
-      { $set: { verificationStage: 'ADMIN_APPROVED' } }
+      { $set: { verificationStage: 'ADMIN_APPROVED', escalationLevel: 'NONE' } }
     );
 
     return res.json({

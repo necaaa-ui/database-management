@@ -19,6 +19,7 @@ import {
   TABLE_HEAD_CLASS,
   TABLE_ROW_CLASS
 } from '../components/ui/Primitives';
+import { allAlumni } from '../services/allAlumni';
 import api from '../services/api';
 import {
   ShieldCheck, Upload, Award, Users, Database, BarChart2,
@@ -54,7 +55,7 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const [alumniRes, statsRes, usersRes, payoutRes] = await Promise.all([
-        api.get('/alumni', { params: { limit: 500 } }),
+        allAlumni(),
         api.get('/alumni/stats'),
         api.get('/admin/users'),
         api.get('/admin/payout-requests').catch(() => ({ data: { data: [] } }))
@@ -84,6 +85,16 @@ const AdminDashboard = () => {
       fetchData();
     } catch (error) {
       setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to process payout request' });
+    }
+  };
+
+  const resolveFinal = async id => {
+    try {
+      await api.put('/alumni/' + id + '/escalation', { escalationLevel: 'NONE', remark: 'Resolved by Admin' });
+      setActionMessage({ type: 'success', text: 'Final escalation resolved' });
+      await fetchData();
+    } catch (error) {
+      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Resolution failed' });
     }
   };
 
@@ -175,14 +186,14 @@ const AdminDashboard = () => {
     );
   });
 
-  const level4Escalations = alumniList.filter(a => a.escalationLevel === 'LEVEL_4_CHAMBER_HEAD');
+  const level4Escalations = alumniList.filter(a => a.verificationStage !== 'ADMIN_APPROVED' && a.escalationLevel === 'LEVEL_4_CHAMBER_HEAD');
   const pendingPayoutCount = payoutRequests.filter(p => p.status === 'PENDING').length;
 
   const tabs = [
     { id: 'approval', label: 'Final Approval Queue', icon: Award, count: backOfficerVerifiedBatch.length },
     { id: 'student-approvals', label: 'Pending Student Approvals', icon: UserCheck },
     { id: 'users', label: 'System Users & RBAC', icon: Users, count: usersList.length },
-    { id: 'escalations', label: 'Level-4 Chamber Escalations', icon: AlertCircle, count: level4Escalations.length, badgeTone: level4Escalations.length > 0 ? 'danger' : undefined },
+    { id: 'escalations', label: 'Level-4 Admin Escalations', icon: AlertCircle, count: level4Escalations.length, badgeTone: level4Escalations.length > 0 ? 'danger' : undefined },
     { id: 'payouts', label: 'Cheque Validation Requests', icon: Wallet, count: pendingPayoutCount }
   ];
 
@@ -556,7 +567,7 @@ const AdminDashboard = () => {
         </div>
       )}
 
-      {/* Tab: Level-4 Chamber Escalations */}
+      {/* Tab: Level-4 Admin Escalations */}
       {activeTab === 'escalations' && (
         <PanelCard className="p-6 space-y-4">
           <div>
@@ -585,7 +596,7 @@ const AdminDashboard = () => {
                   {level4Escalations.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400 italic">
-                        No active Level-4 Chamber Head escalations.
+                        No active Level-4 Admin escalations.
                       </td>
                     </tr>
                   ) : (
@@ -604,6 +615,7 @@ const AdminDashboard = () => {
                             <Eye className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                             <span>Inspect & Intervene</span>
                           </button>
+                          <button type="button" className="ml-2 rounded-full bg-[#7C3AED] px-3 py-2 text-xs text-white" onClick={() => resolveFinal(item._id)}>Resolve Final</button>
                         </td>
                       </tr>
                     ))

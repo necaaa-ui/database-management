@@ -12,6 +12,7 @@ import {
   TABLE_HEAD_CLASS,
   TABLE_ROW_CLASS
 } from '../components/ui/Primitives';
+import { allAlumni } from '../services/allAlumni';
 import api from '../services/api';
 import {
   ShieldCheck, AlertTriangle, RefreshCw, CheckCircle2,
@@ -37,7 +38,7 @@ const HeadOfficerDashboard = () => {
     setLoading(true);
     try {
       const [alumniRes, inactiveRes, statsRes, incentivesRes] = await Promise.all([
-        api.get('/alumni', { params: { limit: 500 } }),
+        allAlumni(),
         api.get('/officer/inactive-students'),
         api.get('/alumni/stats'),
         api.get('/officer/student-incentives').catch(() => ({ data: { data: [] } }))
@@ -124,7 +125,7 @@ const HeadOfficerDashboard = () => {
     document.body.removeChild(link);
   };
 
-  const level3Escalations = alumniList.filter(a => a.escalationLevel === 'LEVEL_3_HOD');
+  const level3Escalations = alumniList.filter(a => a.verificationStage !== 'ADMIN_APPROVED' && a.escalationLevel === 'LEVEL_3_HOD');
   const inactiveCount = inactiveStudents.filter(s => s.isInactive).length;
   const readyToForwardCount = studentIncentives.filter(s => s.canForward).length;
 
@@ -419,9 +420,9 @@ const HeadOfficerDashboard = () => {
                               type="button"
                               onClick={() => handleEscalationUpdate(item._id, 'LEVEL_4_CHAMBER_HEAD')}
                               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white inline-flex items-center gap-1 shadow-sm"
-                              title="Escalate to Level-4 Chamber Head"
+                              title="Escalate to Level-4 Admin (Final)"
                             >
-                              <span>Escalate to Chamber Head</span>
+                              <span>Escalate to Admin (Final)</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </button>
                           </div>

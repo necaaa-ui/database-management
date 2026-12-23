@@ -55,6 +55,6 @@ router.put('/:id/admin-approve', protect, authorize('ADMIN'), adminApprove);
 
 // Remarks & Escalations
 router.post('/:id/remark', protect, authorize('CHAMBER_BACK_OFFICER', 'STAFF_COORDINATOR', 'HEAD_OFFICER', 'ADMIN'), addRemark);
-router.put('/:id/escalation', protect, authorize('STAFF_COORDINATOR', 'HEAD_OFFICER', 'ADMIN', 'CHAMBER_BACK_OFFICER', 'BACK_OFFICER'), handleEscalation);
+router.put('/:id/escalation', protect, authorize('STUDENT_COORDINATOR', 'STAFF_COORDINATOR', 'HEAD_OFFICER', 'ADMIN'), handleEscalation);
 
 module.exports = router;

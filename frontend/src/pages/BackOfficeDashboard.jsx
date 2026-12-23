@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StageBadge, ContactBadge } from '../components/StatusBadge';
+import { StageBadge, ContactBadge, EscalationBadge } from '../components/StatusBadge';
 import RemarksDrawer from '../components/RemarksDrawer';
 import AlumniInspectModal from '../components/AlumniInspectModal';
 import AlumniDiffReviewModal from '../components/AlumniDiffReviewModal';
@@ -83,20 +83,7 @@ const BackOfficeDashboard = () => {
     return () => clearTimeout(timer);
   }, [search, verificationStageFilter, page, limit]);
 
-  const handleEscalateToHead = async (alumniId) => {
-    setActionMessage(null);
-    try {
-      await api.put(`/alumni/${alumniId}/escalation`, {
-        escalationLevel: 'LEVEL_3_HOD',
-        remark: 'Escalated by Back Officer during record verification audit'
-      });
-      setActionMessage({ type: 'success', text: 'Issue escalated to Level-3 Head Officer Queue successfully!' });
-      fetchData();
-    } catch (error) {
-      console.error('Escalation error:', error);
-      setActionMessage({ type: 'error', text: error.response?.data?.message || 'Failed to escalate issue' });
-    }
-  };
+
 
   const handleRequestCorrection = (record) => {
     setSelectedRemarkAlumni(record);
@@ -240,7 +227,7 @@ const BackOfficeDashboard = () => {
                       {record.assignedTo ? record.assignedTo.name : <span className="text-slate-400 italic">Unassigned</span>}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap"><ContactBadge status={record.contactStatus} /></td>
-                    <td className="py-3 px-3 whitespace-nowrap"><StageBadge stage={record.verificationStage} /></td>
+                    <td className="py-3 px-3 whitespace-nowrap"><StageBadge stage={record.verificationStage} /><div className="mt-1"><EscalationBadge level={record.escalationLevel} /></div></td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-mono text-[11px] font-semibold tabular-nums">
                         {record.adminRemarks?.length || 0}
@@ -275,17 +262,7 @@ const BackOfficeDashboard = () => {
                               <span>Revise</span>
                             </button>
 
-                            {record.escalationLevel !== 'LEVEL_3_HOD' && record.escalationLevel !== 'LEVEL_4_CHAMBER_HEAD' && (
-                              <button
-                                type="button"
-                                onClick={() => handleEscalateToHead(record._id)}
-                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all"
-                                title="Escalate issue (invalid contact / unreachable) to Head Officer Queue"
-                              >
-                                <AlertTriangle className="w-3.5 h-3.5" />
-                                <span>Escalate</span>
-                              </button>
-                            )}
+
                           </>
                         )}
 

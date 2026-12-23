@@ -111,7 +111,7 @@ export const EscalationBadge = ({ level }) => {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap bg-rose-50 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700">
           <AlertCircle className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-          <span>Level-4 Chamber</span>
+          <span>Level-4 Admin (Final)</span>
         </span>
       );
     case 'NONE':

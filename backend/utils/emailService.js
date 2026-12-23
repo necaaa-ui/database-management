@@ -40,33 +40,8 @@ const initTransporter = async () => {
     return transporter;
   }
 
-  // Fallback to Ethereal test SMTP in non-production when custom SMTP credentials are not configured
-  try {
-    const testAccount = await nodemailer.createTestAccount();
-    transporter = nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      secure: false,
-      auth: {
-        user: testAccount.user,
-        pass: testAccount.pass
-      }
-    });
-    transporterConfigError = null;
-    console.log(`Ethereal Email Transporter initialized for ${testAccount.user}`);
-    return transporter;
-  } catch (err) {
-    transporter = null;
-    transporterConfigError = new Error(
-      `SMTP is not configured (EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD) and Ethereal fallback failed: ${err.message}`
-    );
-    throw transporterConfigError;
-  }
+  throw new Error('SMTP configuration missing. Set EMAIL_HOST, EMAIL_USER and EMAIL_PASSWORD or EMAIL_PASS.');
 };
-
-initTransporter().catch((err) => {
-  console.warn('[EmailService] Initial SMTP setup warning:', err.message);
-});
 
 const dispatchMail = async (mailOptions) => {
   if (!transporter) {
@@ -75,7 +50,9 @@ const dispatchMail = async (mailOptions) => {
   if (!transporter) {
     throw transporterConfigError || new Error('SMTP mail transporter is unavailable');
   }
-  return transporter.sendMail(mailOptions);
+  const info = await transporter.sendMail(mailOptions);
+  if (!info.accepted?.length) throw new Error(info.response || 'SMTP rejected recipient');
+  return info;
 };
 
 const sendReminderEmail = async ({

@@ -143,7 +143,8 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 // Connect DB and Start Server (no automatic default data seeding)
-connectDB()
+module.exports = app;
+if (require.main === module) connectDB()
   .then(() => {
     console.log('===== DATABASE DIAGNOSTIC =====');
     console.log('Database:', mongoose.connection.name);

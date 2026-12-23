@@ -122,12 +122,12 @@ const CallLogModal = ({ alumni, isOpen, onClose, onRefresh }) => {
               </div>
             </div>
 
-            {/* Auto-escalation Warning */}
+            {/* Unreachable contact guidance */}
             {isUnreachable && (
               <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-2.5 rounded-lg text-amber-900 dark:text-amber-300 text-xs flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
-                  Outcome indicates unreachable contact. Logging this will <strong>auto-escalate</strong> record to <strong>LEVEL_2_STAFF</strong> coordinator queue.
+                  After logging this attempt, use <strong>Escalate to Staff</strong> if the issue needs review.
                 </span>
               </div>
             )}
