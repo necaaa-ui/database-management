@@ -84,6 +84,7 @@ const mountApiRoutes = (prefix) => {
 };
 
 mountApiRoutes('/api');
+mountApiRoutes('/dbms');
 mountApiRoutes('/database-management/api');
 app.use('/auth', authRoutes);
 app.use('/chamber', chamberRoutes);
@@ -104,6 +105,7 @@ const healthHandler = (req, res) => {
 };
 
 app.get('/api/health', healthHandler);
+app.get('/dbms/health', healthHandler);
 app.get('/database-management/api/health', healthHandler);
 app.get('/alumnimain/api/health', healthHandler);
 
@@ -115,6 +117,7 @@ app.use(express.static(frontendDist));
 app.get('*', (req, res, next) => {
   if (
     req.url.startsWith('/api/') ||
+    req.url.startsWith('/dbms/') ||
     req.url.startsWith('/database-management/api/') ||
     req.url.startsWith('/alumnimain/api/')
   ) {

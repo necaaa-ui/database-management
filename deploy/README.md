@@ -1,4 +1,14 @@
-# NEC CRM SSO on Apache
+# NEC CRM production SSO
+
+The college frontend lives at /database-management and the active public Express prefix is /dbms. Keep the existing /dbms proxy. The optional crm-api.conf below is only for adding a legacy alias.
+
+1. Set VAAVE_REDIRECT_URL=https://necalumni.nec.edu.in/dbms/dashboard/sso and FRONTEND_URL=https://necalumni.nec.edu.in/database-management on the backend.
+2. Build the frontend with VITE_APP_BASE_PATH=/database-management and VITE_API_URL=/dbms. Deploy the new frontend dist and restart the updated backend.
+3. Copy the url field from https://necalumni.nec.edu.in/dbms/dashboard/sso-url into the Vaave button. Confirm the callback is registered with Vaave. The updated frontend also forwards legacy callback tokens to /dbms if Apache still serves the SPA there.
+4. Test from an active CRM account. Expect /dbms/dashboard/sso to set crm_session and redirect to the role dashboard. Then /dbms/auth/me should return 200 JSON. A request without a session should return 401.
+
+## Optional legacy API alias
+
 
 On the CRM server, check the Node listener first. Both requests should return JSON.
 

@@ -21,6 +21,10 @@ const resolveRuntimeBasePath = () => {
 };
 
 const getBaseURL = () => {
+  if (typeof window !== 'undefined' && window.location.hostname === 'necalumni.nec.edu.in' &&
+      (!import.meta.env.VITE_API_URL || ['/database-management/api', 'https://necalumni.nec.edu.in/database-management/api'].includes(import.meta.env.VITE_API_URL.replace(/\/+$/, '')))) {
+    return '/dbms';
+  }
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
   }

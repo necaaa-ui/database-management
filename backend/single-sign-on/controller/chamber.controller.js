@@ -81,7 +81,7 @@ const getSSORedirectLink = (req, res) => {
     client_id: process.env.VAAVE_CLIENT_ID || 'pmGbbv39yFwZfOB6',
     redirect_url:
       process.env.VAAVE_REDIRECT_URL ||
-      'https://necalumni.nec.edu.in/database-management/api/dashboard/sso',
+      'https://necalumni.nec.edu.in/dbms/dashboard/sso',
     server_domain: process.env.VAAVE_SERVER_DOMAIN || 'alumni.nec.edu.in'
   };
 
