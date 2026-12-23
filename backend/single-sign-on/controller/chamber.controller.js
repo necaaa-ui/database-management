@@ -104,7 +104,7 @@ const handleChamberSSO = async (req, res) => {
   const ssoSecret = (process.env.VAAVE_SEED || process.env.SEED || '').trim();
 
   console.log('[Vaave SSO] Callback hit:', {
-    originalUrl: req.originalUrl,
+    path: req.originalUrl?.split('?')[0],
     hostname: req.hostname,
     hostHeader: req.headers?.host || null,
     xForwardedHost: req.headers?.['x-forwarded-host'] || null,
