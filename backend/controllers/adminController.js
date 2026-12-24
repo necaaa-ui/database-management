@@ -358,6 +358,7 @@ const adminApprove = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Alumni record not found' });
     }
 
+    if (alumni.verificationStage !== 'ADMIN_APPROVED') alumni.approvedAt = new Date();
     alumni.verificationStage = 'ADMIN_APPROVED';
     alumni.set('escalationLevel', 'NONE');
     alumni.markModified('escalationLevel');
@@ -408,7 +409,7 @@ const bulkApprove = async (req, res) => {
 
     const result = await Alumni.updateMany(
       query,
-      { $set: { verificationStage: 'ADMIN_APPROVED', escalationLevel: 'NONE' } }
+      { $set: { verificationStage: 'ADMIN_APPROVED', approvedAt: new Date(), escalationLevel: 'NONE' } }
     );
 
     return res.json({

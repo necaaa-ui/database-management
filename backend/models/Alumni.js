@@ -83,6 +83,7 @@ const alumniSchema = new mongoose.Schema({
     index: true
   },
   originalData: { type: mongoose.Schema.Types.Mixed, default: null },
+  approvedAt: Date,
   submittedAt: Date,
   verifiedByBackOfficer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
   backOfficerVerificationDate: Date,

@@ -19,6 +19,7 @@ import {
   TABLE_HEAD_CLASS,
   TABLE_ROW_CLASS
 } from '../components/ui/Primitives';
+import VerifiedExport from '../components/VerifiedExport';
 import { allAlumni } from '../services/allAlumni';
 import api from '../services/api';
 import {
@@ -270,6 +271,8 @@ const AdminDashboard = () => {
           />
         </div>
       )}
+
+      <VerifiedExport />
 
       {/* Action Feedback */}
       <AlertBanner
